@@ -180,14 +180,15 @@ export function App() {
 	const draftContextPct = draftContextFor(entry, selectedKey);
 
 	const sendNow = useCallback(
-		async (key: SessionKey, text: string) => {
+		async (key: SessionKey, text: string, queued?: { id: string }) => {
+			const userId = crypto.randomUUID();
 			updateChat(key, (chat) => ({
 				...chat,
 				transcript: [
 					...chat.transcript,
 					{
 						kind: "user",
-						id: crypto.randomUUID(),
+						id: userId,
 						text,
 					} satisfies TranscriptItem,
 				],
@@ -197,6 +198,17 @@ export function App() {
 				await sendPrompt(key, text);
 				updateChat(key, (chat) => markAcked(chat, Date.now()));
 			} catch (error) {
+				if (queued !== undefined) {
+					updateChat(key, (chat) => ({
+						...markIdle(chat),
+						transcript: chat.transcript.filter((item) => item.id !== userId),
+					}));
+					queue.prepend(key, { id: queued.id, text });
+					console.info(
+						`queue requeue session=${sessionKeyOf(key)} headId=${queued.id} textLen=${text.length}`,
+					);
+					return;
+				}
 				updateChat(key, (chat) => markIdle(chat));
 				updateChat(key, (chat) => ({
 					...chat,
@@ -211,7 +223,7 @@ export function App() {
 				}));
 			}
 		},
-		[updateChat],
+		[updateChat, queue.prepend],
 	);
 
 	const maybeDrain = useCallback(
@@ -237,7 +249,7 @@ export function App() {
 			console.info(
 				`queue drain session=${sessionId} headId=${head.id} textLen=${head.text.length}`,
 			);
-			void sendNow(key, head.text);
+			void sendNow(key, head.text, { id: head.id });
 		},
 		[queue.takeNext, queue.peek, sendNow],
 	);
@@ -398,7 +410,7 @@ export function App() {
 			console.info(
 				`queue drain session=${sessionId} headId=${head.id} textLen=${head.text.length}`,
 			);
-			void sendNow(key, head.text);
+			void sendNow(key, head.text, { id: head.id });
 		}
 	}
 
@@ -536,7 +548,7 @@ export function App() {
 			console.info(
 				`queue drain session=${sessionId} headId=${head.id} textLen=${head.text.length}`,
 			);
-			await sendNow(key, head.text);
+			await sendNow(key, head.text, { id: head.id });
 			return;
 		}
 		if (queue.items.length > 0) {

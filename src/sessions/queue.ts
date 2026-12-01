@@ -30,10 +30,18 @@ export function resolveDrain(
 	return { kind: "drain", head };
 }
 
+export function prependQueuedItem(
+	items: QueuedMessage[],
+	message: QueuedMessage,
+): QueuedMessage[] {
+	return [message, ...items];
+}
+
 export interface SessionQueues {
 	items: QueuedMessage[];
 	editingId: string | null;
 	enqueue: (key: SessionKey, text: string) => void;
+	prepend: (key: SessionKey, message: QueuedMessage) => void;
 	remove: (key: SessionKey, id: string) => void;
 	setText: (key: SessionKey, id: string, text: string) => void;
 	setEditing: (key: SessionKey, id: string | null) => void;
@@ -67,6 +75,10 @@ export function useSessionQueues(
 
 	const remove = useCallback((key: SessionKey, id: string) => {
 		dispatch({ type: "remove", sessionId: sessionKeyOf(key), id });
+	}, []);
+
+	const prepend = useCallback((key: SessionKey, message: QueuedMessage) => {
+		dispatch({ type: "prepend", sessionId: sessionKeyOf(key), message });
 	}, []);
 
 	const setText = useCallback((key: SessionKey, id: string, text: string) => {
@@ -114,6 +126,7 @@ export function useSessionQueues(
 		items,
 		editingId,
 		enqueue,
+		prepend,
 		remove,
 		setText,
 		setEditing,
@@ -134,6 +147,7 @@ export type Queues = Record<string, QueueEntry>;
 
 export type QueueAction =
 	| { type: "enqueue"; sessionId: string; message: QueuedMessage }
+	| { type: "prepend"; sessionId: string; message: QueuedMessage }
 	| { type: "remove"; sessionId: string; id: string }
 	| { type: "setText"; sessionId: string; id: string; text: string }
 	| { type: "setEditing"; sessionId: string; id: string | null }
@@ -170,6 +184,16 @@ export function queueReducer(state: Queues, action: QueueAction): Queues {
 				...state,
 				[action.sessionId]: {
 					items: [...(current?.items ?? []), action.message],
+					editingId: current?.editingId ?? null,
+				},
+			};
+		}
+		case "prepend": {
+			const current = state[action.sessionId];
+			return {
+				...state,
+				[action.sessionId]: {
+					items: prependQueuedItem(current?.items ?? [], action.message),
 					editingId: current?.editingId ?? null,
 				},
 			};

@@ -161,6 +161,47 @@ describe("message queue", () => {
 		expect(screen.getAllByText("followup")).toHaveLength(1);
 	});
 
+	test("drain failure restores head with no duplicate YOU", async () => {
+		const user = await startWorking();
+		await user.keyboard("followup{Enter}");
+		api.sendPrompt.mockRejectedValueOnce(
+			new Error("a turn is already running"),
+		);
+		emitAppEvent(api, { type: "turn_done", session: testKey() });
+		await vi.waitFor(() =>
+			expect(api.sendPrompt).toHaveBeenCalledWith(testKey(), "followup"),
+		);
+		await vi.waitFor(() => expect(queuedBadges()).toHaveLength(1));
+		expect(document.querySelector(".errbar")).toBeNull();
+		expect(
+			document.querySelectorAll(".msg.user:not(.queued):not(.draft)"),
+		).toHaveLength(1);
+		await user.click(
+			screen.getByRole("textbox", { name: "Ask for a change…" }),
+		);
+		await user.keyboard("go{Enter}");
+		await vi.waitFor(() => expect(api.sendPrompt).toHaveBeenCalledTimes(3));
+		expect(api.sendPrompt).toHaveBeenNthCalledWith(3, testKey(), "followup");
+		expect(queuedBadges()).toHaveLength(1);
+		expect(screen.getByText("go")).toBeInTheDocument();
+		expect(screen.getAllByText("followup")).toHaveLength(1);
+		expect(
+			document.querySelectorAll(".msg.user:not(.queued):not(.draft)"),
+		).toHaveLength(2);
+	});
+
+	test("direct send failure keeps bubble and error", async () => {
+		const user = await openChat(api);
+		api.sendPrompt.mockRejectedValueOnce(new Error("boom"));
+		await user.keyboard("hello{Enter}");
+		await vi.waitFor(() =>
+			expect(api.sendPrompt).toHaveBeenCalledWith(testKey(), "hello"),
+		);
+		expect(screen.getByText("hello")).toBeInTheDocument();
+		expect(document.querySelector(".errbar")).not.toBeNull();
+		expect(document.querySelector(".errbar")?.textContent).toContain("boom");
+	});
+
 	test("approval never auto-drains", async () => {
 		const user = await startWorking();
 		await user.keyboard("followup{Enter}");

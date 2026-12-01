@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { testKey } from "../fixtures";
 import {
 	moveQueuedItem,
+	prependQueuedItem,
 	queueReducer,
 	resolveDrain,
 	useSessionQueues,
@@ -152,6 +153,35 @@ describe("queueReducer", () => {
 				direction: "up",
 			}),
 		).toBe(start);
+	});
+
+	test("prepend restores the head to front", () => {
+		const start = {
+			a: { items: [{ id: "2", text: "second" }], editingId: null },
+		};
+		const next = queueReducer(start, {
+			type: "prepend",
+			sessionId: "a",
+			message: { id: "1", text: "first" },
+		});
+		expect(next.a?.items).toEqual([
+			{ id: "1", text: "first" },
+			{ id: "2", text: "second" },
+		]);
+	});
+});
+
+describe("prependQueuedItem", () => {
+	test("prepends to front", () => {
+		expect(
+			prependQueuedItem([{ id: "2", text: "second" }], {
+				id: "1",
+				text: "first",
+			}),
+		).toEqual([
+			{ id: "1", text: "first" },
+			{ id: "2", text: "second" },
+		]);
 	});
 });
 
