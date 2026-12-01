@@ -147,6 +147,135 @@ describe("plans panel", () => {
 		});
 	});
 
+	describe("finished sections", () => {
+		function completedPlan() {
+			return testEntryWith("done", "completed", "Done", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+			]);
+		}
+
+		function cancelledPlan() {
+			return testEntryWith("gone", "cancelled", "Gone", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+			]);
+		}
+
+		test("hides completed and cancelled by default", () => {
+			render(
+				<PlansPanel
+					{...panelProps(
+						[scopingPlan(), executingPlan(), completedPlan(), cancelledPlan()],
+						null,
+					)}
+				/>,
+			);
+			expect(screen.getByText("Parallel sessions")).toBeInTheDocument();
+			expect(screen.getByText("Shiny")).toBeInTheDocument();
+			expect(screen.queryByText("Done")).toBeNull();
+			expect(screen.queryByText("Gone")).toBeNull();
+			expect(sectionHeaders()).toEqual(SECTIONS);
+		});
+
+		test("toggle reveals and hides on click with aria", async () => {
+			const user = userEvent.setup();
+			render(<PlansPanel {...panelProps([completedPlan()], null)} />);
+			const toggle = screen.getByRole("button", { name: /COMPLETED/ });
+			expect(toggle).toHaveAttribute("aria-expanded", "false");
+			expect(toggle).toHaveAttribute("aria-controls", "sect-completed");
+			expect(toggle).toHaveAttribute("title", "Expand COMPLETED");
+			expect(screen.queryByText("Done")).toBeNull();
+			await user.click(toggle);
+			expect(toggle).toHaveAttribute("aria-expanded", "true");
+			expect(toggle).toHaveAttribute("title", "Collapse COMPLETED");
+			expect(screen.getByText("Done")).toBeInTheDocument();
+			await user.click(toggle);
+			expect(toggle).toHaveAttribute("aria-expanded", "false");
+			expect(screen.queryByText("Done")).toBeNull();
+		});
+
+		test("toggle works with keyboard", async () => {
+			const user = userEvent.setup();
+			render(<PlansPanel {...panelProps([cancelledPlan()], null)} />);
+			const toggle = screen.getByRole("button", { name: /CANCELLED/ });
+			expect(toggle).toHaveAttribute("aria-expanded", "false");
+			toggle.focus();
+			await user.keyboard("{Enter}");
+			expect(toggle).toHaveAttribute("aria-expanded", "true");
+			expect(screen.getByText("Gone")).toBeInTheDocument();
+			await user.keyboard(" ");
+			expect(toggle).toHaveAttribute("aria-expanded", "false");
+			expect(screen.queryByText("Gone")).toBeNull();
+		});
+
+		test("headers carry no chevron and show a count", () => {
+			render(
+				<PlansPanel
+					{...panelProps([completedPlan(), cancelledPlan()], null)}
+				/>,
+			);
+			const completed = screen.getByRole("button", { name: /COMPLETED/ });
+			expect(completed.textContent).toBe("COMPLETED1");
+			expect(within(completed).getByText("1").className).toBe("count");
+			const cancelled = screen.getByRole("button", { name: /CANCELLED/ });
+			expect(cancelled.textContent).toBe("CANCELLED1");
+			expect(within(cancelled).getByText("1").className).toBe("count");
+		});
+
+		test("selecting a finished plan auto-expands its section", () => {
+			const done = completedPlan();
+			const gone = cancelledPlan();
+			const { rerender } = render(
+				<PlansPanel {...panelProps([done, gone], null)} />,
+			);
+			expect(screen.queryByText("Done")).toBeNull();
+			expect(screen.queryByText("Gone")).toBeNull();
+			rerender(
+				<PlansPanel
+					{...panelProps([done, gone], { plan: done.name, role: "executing" })}
+				/>,
+			);
+			expect(screen.getByText("Done")).toBeInTheDocument();
+			expect(screen.queryByText("Gone")).toBeNull();
+			expect(screen.getByRole("button", { name: /COMPLETED/ })).toHaveAttribute(
+				"aria-expanded",
+				"true",
+			);
+			expect(screen.getByRole("button", { name: /CANCELLED/ })).toHaveAttribute(
+				"aria-expanded",
+				"false",
+			);
+			rerender(
+				<PlansPanel
+					{...panelProps([done, gone], { plan: gone.name, role: "executing" })}
+				/>,
+			);
+			expect(screen.queryByText("Done")).toBeNull();
+			expect(screen.getByText("Gone")).toBeInTheDocument();
+		});
+
+		test("active phase headers stay plain", () => {
+			render(<PlansPanel {...panelProps([scopingPlan()], null)} />);
+			for (const name of [
+				"SCOPING",
+				"EXECUTING",
+				"QUEUED",
+				"REBASING",
+				"EVERGREENING",
+			]) {
+				expect(screen.queryByRole("button", { name })).toBeNull();
+				expect(screen.getByText(name)).toBeInTheDocument();
+			}
+			expect(
+				screen.getByRole("button", { name: /COMPLETED/ }),
+			).toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: /CANCELLED/ }),
+			).toBeInTheDocument();
+		});
+	});
+
 	describe("headers", () => {
 		test("shows titles with an Untitled fallback", () => {
 			render(
@@ -889,7 +1018,8 @@ describe("plans panel", () => {
 	});
 
 	describe("attention", () => {
-		test("shows only plans waiting on the user", () => {
+		test("shows only plans waiting on the user", async () => {
+			const user = userEvent.setup();
 			const { container } = render(
 				<PlansPanel
 					{...panelProps([
@@ -912,6 +1042,7 @@ describe("plans panel", () => {
 					])}
 				/>,
 			);
+			await user.click(screen.getByRole("button", { name: /COMPLETED/ }));
 			expect(container.querySelector(".mk-idle")).not.toBeNull();
 			expect(container.querySelector(".mk-approval")).not.toBeNull();
 			expect(container.querySelector(".mk-failed")).not.toBeNull();
