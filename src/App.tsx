@@ -130,6 +130,13 @@ export function App() {
 		return next;
 	}, []);
 
+	// Single write path for plans. The ref publishes synchronously so events
+	// arriving before the next render see the latest list for head-follow.
+	const syncPlans = useCallback((next: PlanEntry[]) => {
+		plansRef.current = next;
+		setPlans(next);
+	}, []);
+
 	const updateChat = useCallback(
 		(key: SessionKey, next: (chat: ChatState) => ChatState) => {
 			applyChats((current) => updateEntry(current, key, next));
@@ -137,23 +144,24 @@ export function App() {
 		[applyChats],
 	);
 
-	const applyPlans = useCallback((update: PlansUpdate) => {
-		plansRef.current = update.plans;
-		setPlans(update.plans);
-		setSelectedKey(update.selected);
-		setConfigDefaults(update.config_defaults);
-	}, []);
+	const applyPlans = useCallback(
+		(update: PlansUpdate) => {
+			syncPlans(update.plans);
+			setSelectedKey(update.selected);
+			setConfigDefaults(update.config_defaults);
+		},
+		[syncPlans],
+	);
 
 	const applyOwnedUpdate = useCallback(
 		(oldPlan: string, update: PlansUpdate) => {
-			plansRef.current = update.plans;
-			setPlans(update.plans);
+			syncPlans(update.plans);
 			setConfigDefaults(update.config_defaults);
 			if (selectedRef.current?.plan === oldPlan) {
 				setSelectedKey(followRename(update.plans, oldPlan, update.selected));
 			}
 		},
-		[],
+		[syncPlans],
 	);
 
 	const entry = selectedEntry(plans, selectedKey);
@@ -229,8 +237,7 @@ export function App() {
 		(event: AppEvent) => {
 			if (event.type === "plans_changed") {
 				const prevPlans = plansRef.current;
-				plansRef.current = event.plans;
-				setPlans(event.plans);
+				syncPlans(event.plans);
 				setSelectedKey((prev) => repairSelection(event.plans, prev, prevPlans));
 				return;
 			}
@@ -262,7 +269,7 @@ export function App() {
 					);
 			}
 		},
-		[maybeDrain, applyChats],
+		[maybeDrain, applyChats, syncPlans],
 	);
 
 	useEffect(() => {

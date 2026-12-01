@@ -84,26 +84,37 @@ describe("repairSelection", () => {
 			testEntryWith("bbb", "scoping", "Beta", true, [testStatus("scoping")]),
 		];
 		const current = { plan: "aaa", role: "scoping" } as const;
-		expect(repairSelection(plans, current)).toBe(current);
+		expect(repairSelection(plans, current, plans)).toBe(current);
 	});
 
 	test("advances the role when the entry no longer lists it", () => {
+		const prev = [
+			testEntryWith("aaa", "scoping", "Alpha", true, [testStatus("scoping")]),
+		];
 		const plans = [
 			testEntryWith("aaa", "executing", "Alpha", true, [
 				testStatus("executing"),
 			]),
 		];
-		expect(repairSelection(plans, { plan: "aaa", role: "scoping" })).toEqual({
+		expect(
+			repairSelection(plans, { plan: "aaa", role: "scoping" }, prev),
+		).toEqual({
 			plan: "aaa",
 			role: "executing",
 		});
 	});
 
 	test("falls back to most-recent when the viewed plan vanished", () => {
+		const prev = [
+			testEntryWith("aaa", "scoping", "Alpha", true, [testStatus("scoping")]),
+			testEntryWith("bbb", "scoping", "Beta", true, [testStatus("scoping")]),
+		];
 		const plans = [
 			testEntryWith("bbb", "scoping", "Beta", true, [testStatus("scoping")]),
 		];
-		expect(repairSelection(plans, { plan: "aaa", role: "scoping" })).toEqual({
+		expect(
+			repairSelection(plans, { plan: "aaa", role: "scoping" }, prev),
+		).toEqual({
 			plan: "bbb",
 			role: "scoping",
 		});
@@ -211,8 +222,10 @@ describe("repairSelection", () => {
 	});
 
 	test("returns null only for an empty list", () => {
-		expect(repairSelection([], { plan: "aaa", role: "scoping" })).toBeNull();
-		expect(repairSelection([], null)).toBeNull();
+		expect(
+			repairSelection([], { plan: "aaa", role: "scoping" }, []),
+		).toBeNull();
+		expect(repairSelection([], null, [])).toBeNull();
 	});
 });
 

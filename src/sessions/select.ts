@@ -1,5 +1,9 @@
 import type { PlanEntry, SessionKey, TodoView } from "../bindings";
-import { isFinishedPhase, latestRole } from "../components/plans/planDisplay";
+import {
+	headerKey,
+	isFinishedPhase,
+	latestRole,
+} from "../components/plans/planDisplay";
 import type { AgentStatus } from "../types";
 import { sessionKeyOf } from "../types";
 import type { ChatState } from "./store";
@@ -94,15 +98,11 @@ export function isReadOnly(entry: PlanEntry | undefined): boolean {
 	return entry !== undefined && isFinishedPhase(entry.phase);
 }
 
-/// Latest role one plan owns, mirroring the header target.
-function headerKeyFor(entry: PlanEntry): SessionKey {
-	return { plan: entry.name, role: latestRole(entry) };
-}
-
+/// Head of the most-recent entry, used when nothing viewed matches.
 function mostRecentKeyFor(plans: PlanEntry[]): SessionKey | null {
 	const first = plans[0];
 	if (first === undefined) return null;
-	return headerKeyFor(first);
+	return headerKey(first);
 }
 
 function derivesFrom(candidate: string, base: string): boolean {
@@ -128,33 +128,25 @@ function viewedEntryFor(
 export function repairSelection(
 	plans: PlanEntry[],
 	current: SessionKey | null,
-	prevPlans?: PlanEntry[],
+	prevPlans: PlanEntry[],
 ): SessionKey | null {
 	if (plans.length === 0) return null;
 	if (current === null) return mostRecentKeyFor(plans);
 	const entry = viewedEntryFor(plans, current.plan);
 	if (entry === undefined) return mostRecentKeyFor(plans);
-	const head = headerKeyFor(entry);
+	const head = headerKey(entry);
 	if (!entry.sessions.some((status) => status.role === current.role)) {
 		return head;
 	}
-	if (prevPlans !== undefined) {
-		const oldEntry = viewedEntryFor(prevPlans, current.plan);
-		const oldHead = oldEntry === undefined ? null : latestRole(oldEntry);
-		if (
-			oldHead !== null &&
-			current.role === oldHead &&
-			current.role !== head.role
-		) {
-			return head;
-		}
-		if (entry.name === current.plan) return current;
-		return { plan: entry.name, role: current.role };
+	const oldEntry = viewedEntryFor(prevPlans, current.plan);
+	const oldHead = oldEntry === undefined ? null : latestRole(oldEntry);
+	if (
+		oldHead !== null &&
+		current.role === oldHead &&
+		current.role !== head.role
+	) {
+		return head;
 	}
-	// Legacy path without a previous snapshot (pre-threaded callers and old
-	// tests): assume the viewer was on the head so renames and phase moves
-	// still advance instead of sticking to a stale role.
-	if (current.role !== head.role) return head;
 	if (entry.name === current.plan) return current;
 	return { plan: entry.name, role: current.role };
 }
@@ -169,12 +161,12 @@ export function followRename(
 	selected: SessionKey,
 ): SessionKey {
 	if (derivesFrom(selected.plan, oldPlan)) return selected;
-	const renamed = plans.find((entry) => derivesFrom(entry.name, oldPlan));
+	const renamed = viewedEntryFor(plans, oldPlan);
 	if (renamed !== undefined) {
 		if (renamed.sessions.some((status) => status.role === selected.role)) {
 			return { plan: renamed.name, role: selected.role };
 		}
-		return headerKeyFor(renamed);
+		return headerKey(renamed);
 	}
 	return mostRecentKeyFor(plans) ?? selected;
 }
