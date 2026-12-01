@@ -1,14 +1,14 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import type { SessionKey } from "../bindings";
+import type { CompletionView, SessionKey } from "../bindings";
 import type { QueuedMessage, QueueMoveDirection } from "../sessions/queue";
 import { attachmentHandlers } from "./attachments";
 import { CollapseControl, isLongMessage, useCollapsed } from "./collapsible";
 import {
-	extractText,
 	insertPlainText,
 	moveCaretToEnd,
 	shouldCommitEnter,
 } from "./editableText";
+import { ghostHandlers, ghostText } from "./ghost";
 import { MessageMarkdown } from "./MessageMarkdown";
 
 type QueuedHeaderControls =
@@ -26,6 +26,7 @@ export function QueuedBubbleList({
 	editingId,
 	editingBlocked,
 	session,
+	completions,
 	onEdit,
 	onCommit,
 	onCancel,
@@ -36,6 +37,7 @@ export function QueuedBubbleList({
 	editingId: string | null;
 	editingBlocked: boolean;
 	session: SessionKey;
+	completions: CompletionView[];
 	onEdit: (id: string) => void;
 	onCommit: (id: string, text: string) => void;
 	onCancel: () => void;
@@ -64,6 +66,7 @@ export function QueuedBubbleList({
 						blocked={editingBlocked}
 						controls={controls}
 						session={session}
+						completions={completions}
 						onCommit={(text) => onCommit(item.id, text)}
 						onCancel={onCancel}
 						onAttachmentError={onAttachmentError}
@@ -127,6 +130,7 @@ function QueuedBubbleEditor({
 	blocked,
 	controls,
 	session,
+	completions,
 	onCommit,
 	onCancel,
 	onAttachmentError,
@@ -135,6 +139,7 @@ function QueuedBubbleEditor({
 	blocked: boolean;
 	controls: QueuedHeaderControls;
 	session: SessionKey;
+	completions: CompletionView[];
 	onCommit: (text: string) => void;
 	onCancel: () => void;
 	onAttachmentError: (message: string) => void;
@@ -156,7 +161,7 @@ function QueuedBubbleEditor({
 			onCancel();
 			return;
 		}
-		onCommit(extractText(node));
+		onCommit(ghostText(node).trim());
 	}
 
 	const pasteDrop = attachmentHandlers(() => ref.current, session, {
@@ -165,6 +170,7 @@ function QueuedBubbleEditor({
 		},
 		onError: onAttachmentError,
 	});
+	const ghost = ghostHandlers(() => ref.current, completions);
 
 	return (
 		<div
@@ -181,7 +187,9 @@ function QueuedBubbleEditor({
 				tabIndex={0}
 				role="textbox"
 				aria-label="Edit queued message"
+				onInput={(event) => ghost.onInput(event)}
 				onKeyDown={(event) => {
+					if (ghost.onKeyDown(event)) return;
 					if (event.key === "Escape") {
 						event.preventDefault();
 						onCancel();

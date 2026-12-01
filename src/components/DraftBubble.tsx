@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useRef } from "react";
-import type { SessionKey } from "../bindings";
+import type { CompletionView, SessionKey } from "../bindings";
 import { formatContext } from "../spend";
 import { attachmentHandlers } from "./attachments";
 import {
 	applyInitialText,
-	extractText,
 	insertPlainText,
 	shouldCommitEnter,
 } from "./editableText";
+import { ghostHandlers, ghostText } from "./ghost";
 
 export function DraftBubble({
 	initialText,
 	placeholder = "Ask for a change…",
 	session,
 	contextPct,
+	completions,
 	onSend,
 	onEdit,
 	onInput,
@@ -23,6 +24,7 @@ export function DraftBubble({
 	placeholder?: string;
 	session: SessionKey;
 	contextPct: number | null;
+	completions: CompletionView[];
 	onSend: (text: string) => void;
 	onEdit: () => void;
 	onInput?: ((text: string) => void) | undefined;
@@ -43,25 +45,34 @@ export function DraftBubble({
 	function send(): void {
 		const node = ref.current;
 		if (node === null) return;
-		const text = extractText(node);
+		const text = ghostText(node).trim();
 		if (text === "") return;
 		node.textContent = "";
 		onSend(text);
 	}
 
-	function handleInput(): void {
+	function handleInput(event?: {
+		nativeEvent?: { isComposing?: boolean };
+	}): void {
 		const node = ref.current;
 		if (node !== null) {
 			edited.current = true;
-			onInput?.(extractText(node));
+			onInput?.(ghostText(node).trim());
 		}
 		onEdit();
+		ghost.onInput(event);
 	}
 
-	function syncAfterAttachment(text: string): void {
+	function syncAfterAttachment(): void {
+		const node = ref.current;
 		edited.current = true;
-		onInput?.(text);
+		if (node !== null) {
+			// The insert lands beside a stale ghost, if any: strip it from
+			// the synced text and repaint for the new caret.
+			onInput?.(ghostText(node).trim());
+		}
 		onEdit();
+		ghost.onInput();
 	}
 
 	const pasteDrop = attachmentHandlers(() => ref.current, session, {
@@ -72,6 +83,7 @@ export function DraftBubble({
 		onInput: syncAfterAttachment,
 		onError: onAttachmentError,
 	});
+	const ghost = ghostHandlers(() => ref.current, completions);
 
 	return (
 		<div className="msg user draft">
@@ -92,8 +104,9 @@ export function DraftBubble({
 				role="textbox"
 				aria-label={placeholder}
 				data-placeholder={placeholder}
-				onInput={handleInput}
+				onInput={(event) => handleInput(event)}
 				onKeyDown={(event) => {
+					if (ghost.onKeyDown(event)) return;
 					if (!shouldCommitEnter(event)) return;
 					event.preventDefault();
 					send();

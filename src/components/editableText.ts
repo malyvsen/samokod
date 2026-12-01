@@ -1,5 +1,11 @@
 export function extractText(root: HTMLElement): string {
-	return collect(root).trim();
+	return collectText(root).trim();
+}
+
+/// Raw text of an editable root, untrimmed so caret offsets stay exact.
+/// `extractText` is the trimmed send-path read; ghost math uses this.
+export function collectText(root: HTMLElement): string {
+	return collect(root);
 }
 
 export function insertPlainText(text: string): void {

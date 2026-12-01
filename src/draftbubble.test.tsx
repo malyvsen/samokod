@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { saveAttachment } from "./api";
 import { MAX_BYTES } from "./components/attachments";
 import { DraftBubble } from "./components/DraftBubble";
+import { ghostText } from "./components/ghost";
 import { testKey } from "./fixtures";
 
 vi.mock("./api", () => ({ saveAttachment: vi.fn() }));
@@ -19,6 +20,7 @@ function bubble(
 		onInput?: (text: string) => void;
 		onAttachmentError?: (message: string) => void;
 		contextPct?: number | null;
+		completions?: { name: string; description: string }[];
 	} = {},
 ) {
 	const onSend = props.onSend ?? vi.fn();
@@ -27,6 +29,7 @@ function bubble(
 			initialText={props.initialText}
 			session={testKey()}
 			contextPct={props.contextPct ?? null}
+			completions={props.completions ?? []}
 			onSend={onSend}
 			onEdit={vi.fn()}
 			onInput={props.onInput}
@@ -241,5 +244,110 @@ describe("draft bubble", () => {
 		typeLines(area, "hello");
 		fireEvent.input(area);
 		expect(onInput).toHaveBeenCalledWith("hello");
+	});
+});
+
+const ghostCompletions = [
+	{ name: "plan-ui", description: "Plans UI changes" },
+	{ name: "gh-stack", description: "Manages stacked PRs" },
+];
+
+function typeSlash(area: HTMLElement, text: string) {
+	area.focus();
+	area.textContent = text;
+	const range = document.createRange();
+	range.selectNodeContents(area);
+	range.collapse(false);
+	const selection = window.getSelection();
+	selection?.removeAllRanges();
+	selection?.addRange(range);
+	fireEvent.input(area);
+}
+
+function caretOffset(): number | null {
+	const selection = window.getSelection();
+	if (selection === null || selection.rangeCount === 0) return null;
+	const range = selection.getRangeAt(0);
+	return range.startOffset;
+}
+
+describe("ghost completion", () => {
+	test("leading slash paints the ghost suffix", () => {
+		const { area } = bubble({ completions: ghostCompletions });
+		typeSlash(area, "/pl");
+		const ghost = area.querySelector("[data-ghost]");
+		expect(ghost?.textContent).toBe("an-ui");
+		expect(ghost?.getAttribute("contenteditable")).toBe("false");
+	});
+
+	test("Tab accepts and puts the caret after the insert", () => {
+		const { area } = bubble({ completions: ghostCompletions });
+		typeSlash(area, "/pl");
+		fireEvent.keyDown(area, { key: "Tab" });
+		expect(area.textContent).toBe("/plan-ui ");
+		expect(area.querySelector("[data-ghost]")).toBeNull();
+		expect(caretOffset()).toBe("/plan-ui ".length);
+	});
+
+	test("Enter sends the typed text with the ghost stripped", () => {
+		const onInput = vi.fn();
+		const { area, onSend } = bubble({
+			completions: ghostCompletions,
+			onInput,
+		});
+		typeSlash(area, "/pl");
+		expect(area.querySelector("[data-ghost]")).not.toBeNull();
+		expect(onInput).toHaveBeenLastCalledWith("/pl");
+		fireEvent.keyDown(area, { key: "Enter" });
+		expect(onSend).toHaveBeenCalledWith("/pl");
+		expect(area.textContent).toBe("");
+	});
+
+	test("Escape dismisses until the next input", () => {
+		const { area, onSend } = bubble({ completions: ghostCompletions });
+		typeSlash(area, "/pl");
+		expect(area.querySelector("[data-ghost]")).not.toBeNull();
+		fireEvent.keyDown(area, { key: "Escape" });
+		expect(area.querySelector("[data-ghost]")).toBeNull();
+		expect(onSend).not.toHaveBeenCalled();
+		fireEvent.keyDown(area, { key: "Enter" });
+		expect(onSend).toHaveBeenCalledWith("/pl");
+		typeSlash(area, "/pl");
+		expect(area.querySelector("[data-ghost]")).not.toBeNull();
+	});
+
+	test("image paste beside a ghost syncs stripped text", async () => {
+		const onInput = vi.fn();
+		const { area } = bubble({ completions: ghostCompletions, onInput });
+		typeSlash(area, "/pl");
+		expect(area.querySelector("[data-ghost]")).not.toBeNull();
+		pasteImage(area);
+		await waitFor(() =>
+			expect(area.textContent).toBe(`/pl \`${attachmentPath}\``),
+		);
+		expect(onInput).toHaveBeenLastCalledWith(`/pl \`${attachmentPath}\``);
+		expect(area.querySelector("[data-ghost]")).toBeNull();
+	});
+
+	test("mid-text slashes and @ mentions never complete", () => {
+		const { area } = bubble({ completions: ghostCompletions });
+		typeSlash(area, "fix /pl");
+		expect(area.querySelector("[data-ghost]")).toBeNull();
+		typeSlash(area, "@pl");
+		expect(area.querySelector("[data-ghost]")).toBeNull();
+	});
+
+	test("composing Tab never hijacks IME", () => {
+		const { area } = bubble({ completions: ghostCompletions });
+		typeSlash(area, "/pl");
+		const event = new KeyboardEvent("keydown", {
+			key: "Tab",
+			bubbles: true,
+			cancelable: true,
+		});
+		Object.defineProperty(event, "isComposing", { value: true });
+		fireEvent(area, event);
+		expect(ghostText(area)).toBe("/pl");
+		expect(area.querySelector("[data-ghost]")).not.toBeNull();
 	});
 });

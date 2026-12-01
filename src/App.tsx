@@ -921,6 +921,7 @@ export function App() {
 											editingId={queue.editingId}
 											editingBlocked={editingBlocked}
 											session={selectedKey}
+											completions={chat?.completions ?? []}
 											onEdit={handleQueueEdit}
 											onCommit={handleQueueCommit}
 											onCancel={handleQueueCancel}
@@ -935,6 +936,7 @@ export function App() {
 											}
 											session={selectedKey}
 											contextPct={draftContextPct}
+											completions={chat?.completions ?? []}
 											onSend={handleSend}
 											onEdit={notifyEdit}
 											onInput={draft.onDraftInput}

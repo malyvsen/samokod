@@ -526,6 +526,13 @@ body {
 	overflow-wrap: anywhere;
 }
 
+.ghost {
+	color: #6f6c66;
+	user-select: none;
+	-webkit-user-select: none;
+	pointer-events: none;
+}
+
 .queued.blocked {
 	border-color: rgba(255, 200, 60, 0.55);
 }
