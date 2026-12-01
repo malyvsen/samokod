@@ -30,13 +30,6 @@ export function resolveDrain(
 	return { kind: "drain", head };
 }
 
-export function prependQueuedItem(
-	items: QueuedMessage[],
-	message: QueuedMessage,
-): QueuedMessage[] {
-	return [message, ...items];
-}
-
 export interface SessionQueues {
 	items: QueuedMessage[];
 	editingId: string | null;
@@ -193,7 +186,7 @@ export function queueReducer(state: Queues, action: QueueAction): Queues {
 			return {
 				...state,
 				[action.sessionId]: {
-					items: prependQueuedItem(current?.items ?? [], action.message),
+					items: [action.message, ...(current?.items ?? [])],
 					editingId: current?.editingId ?? null,
 				},
 			};

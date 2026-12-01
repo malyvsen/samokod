@@ -112,12 +112,39 @@ export function App() {
 	const queue = useSessionQueues(selectedKey);
 
 	const status = agentStatusOf(chat);
-	// STOP arms this per-session guard; the settling TurnDone consumes it
-	// without draining, so the queue holds until an explicit send.
+	// STOP arms this per-session hold; the settling turn_done/turn_failed
+	// consumes it without draining, so the queue waits for an explicit send.
+	// While held the session still looks busy, so typed text enqueues instead
+	// of racing the cancelling ACP prompt.
 	const stoppingRef = useRef<Set<string>>(new Set());
 	const stoppingSelected =
 		selectedId !== null && stoppingRef.current.has(selectedId);
 	const busy = isSessionBusy(chat) || stoppingSelected;
+
+	// True when STOP is holding this session's queue; logs the skip.
+	const stopHeld = useCallback((key: SessionKey) => {
+		if (!stoppingRef.current.has(sessionKeyOf(key))) return false;
+		console.info(
+			`queue drain skip session=${sessionKeyOf(key)} reason=stopped`,
+		);
+		return true;
+	}, []);
+
+	// Consume the hold on the settling turn without draining.
+	const settleStopHold = useCallback(
+		(key: SessionKey) => {
+			if (!stopHeld(key)) return false;
+			stoppingRef.current.delete(sessionKeyOf(key));
+			return true;
+		},
+		[stopHeld],
+	);
+
+	const armStopHold = useCallback((key: SessionKey) => {
+		const sessionId = sessionKeyOf(key);
+		stoppingRef.current.add(sessionId);
+		console.info(`queue stop-hold session=${sessionId}`);
+	}, []);
 
 	const selectedRef = useRef<SessionKey | null>(null);
 	selectedRef.current = selectedKey;
@@ -180,7 +207,7 @@ export function App() {
 	const draftContextPct = draftContextFor(entry, selectedKey);
 
 	const sendNow = useCallback(
-		async (key: SessionKey, text: string, queued?: { id: string }) => {
+		async (key: SessionKey, text: string, queuedId?: string) => {
 			const userId = crypto.randomUUID();
 			updateChat(key, (chat) => ({
 				...chat,
@@ -198,14 +225,14 @@ export function App() {
 				await sendPrompt(key, text);
 				updateChat(key, (chat) => markAcked(chat, Date.now()));
 			} catch (error) {
-				if (queued !== undefined) {
+				if (queuedId !== undefined) {
 					updateChat(key, (chat) => ({
 						...markIdle(chat),
 						transcript: chat.transcript.filter((item) => item.id !== userId),
 					}));
-					queue.prepend(key, { id: queued.id, text });
+					queue.prepend(key, { id: queuedId, text });
 					console.info(
-						`queue requeue session=${sessionKeyOf(key)} headId=${queued.id} textLen=${text.length}`,
+						`queue requeue session=${sessionKeyOf(key)} headId=${queuedId} textLen=${text.length}`,
 					);
 					return;
 				}
@@ -228,11 +255,8 @@ export function App() {
 
 	const maybeDrain = useCallback(
 		(key: SessionKey, status: AgentStatus) => {
+			if (stopHeld(key)) return;
 			const sessionId = sessionKeyOf(key);
-			if (stoppingRef.current.has(sessionId)) {
-				console.info(`queue drain skip session=${sessionId} reason=stopped`);
-				return;
-			}
 			const head = queue.takeNext(key, status);
 			if (head === null) {
 				const snapshot = queue.peek(key);
@@ -249,9 +273,9 @@ export function App() {
 			console.info(
 				`queue drain session=${sessionId} headId=${head.id} textLen=${head.text.length}`,
 			);
-			void sendNow(key, head.text, { id: head.id });
+			void sendNow(key, head.text, head.id);
 		},
-		[queue.takeNext, queue.peek, sendNow],
+		[queue.takeNext, queue.peek, sendNow, stopHeld],
 	);
 
 	const handleEvent = useCallback(
@@ -279,22 +303,13 @@ export function App() {
 			}
 			const next = applyChats((current) => applySessionEvent(current, event));
 			if (event.type === "turn_done" || event.type === "turn_failed") {
-				const sessionId = sessionKeyOf(event.session);
-				if (stoppingRef.current.has(sessionId)) {
-					stoppingRef.current.delete(sessionId);
-					console.info(`queue drain skip session=${sessionId} reason=stopped`);
-					return;
-				}
+				if (settleStopHold(event.session)) return;
 			}
 			if (event.type === "turn_done") {
 				maybeDrain(event.session, drainStatusFor(next, event.session));
 			}
 			if (event.type === "history_done") {
-				const historyId = sessionKeyOf(event.session);
-				if (stoppingRef.current.has(historyId)) {
-					console.info(`queue drain skip session=${historyId} reason=stopped`);
-					return;
-				}
+				if (stopHeld(event.session)) return;
 				const status = drainStatusFor(next, event.session);
 				if (status === "idle") maybeDrain(event.session, status);
 				else
@@ -303,7 +318,7 @@ export function App() {
 					);
 			}
 		},
-		[maybeDrain, applyChats, syncPlans],
+		[maybeDrain, applyChats, syncPlans, settleStopHold, stopHeld],
 	);
 
 	useEffect(() => {
@@ -401,16 +416,13 @@ export function App() {
 		}
 		queue.setEditing(key, null);
 		if (decision.kind === "drain") {
-			if (stoppingRef.current.has(sessionId)) {
-				console.info(`queue drain skip session=${sessionId} reason=stopped`);
-				return;
-			}
+			if (stopHeld(key)) return;
 			const head = decision.head;
 			queue.remove(key, head.id);
 			console.info(
 				`queue drain session=${sessionId} headId=${head.id} textLen=${head.text.length}`,
 			);
-			void sendNow(key, head.text, { id: head.id });
+			void sendNow(key, head.text, head.id);
 		}
 	}
 
@@ -527,7 +539,7 @@ export function App() {
 		if (text === "" || readOnly || key === null) return;
 		draft.onDraftSent();
 		const sessionId = sessionKeyOf(key);
-		if (busy || stoppingRef.current.has(sessionId)) {
+		if (busy) {
 			const queueLenAfter = queue.peek(key).items.length + 1;
 			console.info(
 				`queue enqueue session=${sessionId} queueLenAfter=${queueLenAfter} textLen=${text.length}`,
@@ -548,7 +560,7 @@ export function App() {
 			console.info(
 				`queue drain session=${sessionId} headId=${head.id} textLen=${head.text.length}`,
 			);
-			await sendNow(key, head.text, { id: head.id });
+			await sendNow(key, head.text, head.id);
 			return;
 		}
 		if (queue.items.length > 0) {
@@ -566,7 +578,6 @@ export function App() {
 	async function handleStop() {
 		const key = selectedRef.current;
 		if (key === null) return;
-		const sessionId = sessionKeyOf(key);
 		const holds = isWorkRole(key.role);
 		let stopped = true;
 		try {
@@ -594,8 +605,7 @@ export function App() {
 		const current = selectedChat(chatsRef.current, key);
 		if (current?.failed) return;
 		if (current?.start.kind === "replaying") return;
-		stoppingRef.current.add(sessionId);
-		console.info(`queue stop-hold session=${sessionId}`);
+		armStopHold(key);
 	}
 
 	async function handleSelect(key: SessionKey) {
@@ -673,7 +683,6 @@ export function App() {
 	async function handleRetry() {
 		const key = selectedRef.current;
 		if (busy || readOnly || key === null) return;
-		if (stoppingRef.current.has(sessionKeyOf(key))) return;
 		updateChat(key, (chat) => ({ ...chat, failed: false }));
 		try {
 			const retried = await retryLast(key);

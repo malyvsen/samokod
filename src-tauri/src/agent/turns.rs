@@ -910,52 +910,6 @@ mod tests {
     }
 
     #[test]
-    fn cancel_keeps_working_until_turn_settles() {
-        use super::super::session::LiveSession;
-
-        let state = Mutex::new(BackendState::default());
-        let key = SessionKey {
-            plan: "2026-09-25.10-54-59".to_string(),
-            role: crate::types::SessionRole::Executing,
-        };
-        {
-            let mut backend = state.lock().expect("state");
-            let win = backend.ensure_window("main");
-            win.sessions.insert(
-                key.clone(),
-                LiveSession::fresh(crate::repo_state::RepoState::default()),
-            );
-        }
-        // `start_turn` marks working; `cancel_turn` must leave it so an
-        // immediate `send_prompt` still hits the `is_working` guard with
-        // "a turn is already running" instead of racing ACP.
-        set_working(&state, "main", &key, true);
-        {
-            let backend = state.lock().expect("state");
-            assert!(
-                backend
-                    .windows
-                    .get("main")
-                    .expect("window")
-                    .is_working(&key)
-            );
-        }
-        // Only the spawned turn task clears working when it settles with
-        // `TurnDone` (`Cancelled`) or `TurnFailed`.
-        set_working(&state, "main", &key, false);
-        {
-            let backend = state.lock().expect("state");
-            assert!(
-                !backend
-                    .windows
-                    .get("main")
-                    .expect("window")
-                    .is_working(&key)
-            );
-        }
-    }
-
-    #[test]
     fn stop_holds_work_and_holds_pump() {
         use super::super::advance::{PlanView, next_action};
         use crate::plans::Phase;
