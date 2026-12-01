@@ -187,11 +187,12 @@ fn edit_rules(rules: &[(&str, &str)]) -> Vec<Value> {
         .collect()
 }
 
-/// Shared read plus shell plus question-deny shell around per-agent edit
+/// Shared read plus shell plus skill plus question-deny shell around per-agent edit
 /// and subagent rules. Array order is the contract: OpenCode grants the
 /// last matching rule.
-fn with_shell_and_questions(mut permissions: Vec<Value>) -> Vec<Value> {
+fn with_shell_questions_and_skill(mut permissions: Vec<Value>) -> Vec<Value> {
     permissions.push(rule("shell", "*", "allow"));
+    permissions.push(rule("skill", "*", "allow"));
     permissions.push(rule("question", "*", "deny"));
     permissions
 }
@@ -215,7 +216,7 @@ fn scoping_permissions(plan: &PlanRef) -> Vec<Value> {
         (STATE_DENY_GLOB, "deny"),
         (ATTACHMENTS_DENY_GLOB, "deny"),
     ]));
-    let mut permissions = with_shell_and_questions(permissions);
+    let mut permissions = with_shell_questions_and_skill(permissions);
     permissions.extend(
         SCOPING_SUBAGENT_RULES
             .iter()
@@ -238,7 +239,7 @@ const SCOPING_SUBAGENT_RULES: [(&str, &str); 2] = [("*", "deny"), ("explore", "a
 fn work_permissions() -> Vec<Value> {
     let mut permissions = read_access();
     permissions.extend(edit_rules(&WORK_EDIT_RULES));
-    with_shell_and_questions(permissions)
+    with_shell_questions_and_skill(permissions)
 }
 
 /// Shared executing and evergreening edit shape. Denies land last so deny
@@ -259,7 +260,7 @@ const WORK_EDIT_RULES: [(&str, &str); 5] = [
 fn rebasing_permissions() -> Vec<Value> {
     let mut permissions = read_access();
     permissions.extend(edit_rules(&REBASING_EDIT_RULES));
-    let mut permissions = with_shell_and_questions(permissions);
+    let mut permissions = with_shell_questions_and_skill(permissions);
     permissions.push(rule("subagent", "*", "deny"));
     permissions
 }
@@ -484,6 +485,23 @@ mod tests {
             effect_of(&config, SCOPING_AGENT, "shell", "cargo test"),
             "allow"
         );
+    }
+
+    #[test]
+    fn every_agent_allows_skill() {
+        let config = config(&test_plan());
+        for agent in [
+            SCOPING_AGENT,
+            EXECUTING_AGENT,
+            EVERGREENING_AGENT,
+            REBASING_AGENT,
+        ] {
+            assert_eq!(
+                effect_of(&config, agent, "skill", "plan-ui"),
+                "allow",
+                "{agent} should allow user-invoked skills"
+            );
+        }
     }
 
     #[test]
