@@ -35,7 +35,7 @@ use crate::menu::{
     set_new_plan_enabled,
 };
 use crate::prefs::{load_prefs, record_open, save_prefs};
-use crate::repo::{RepoInfo, validate_repo};
+use crate::repo::{RepoInfo, validate_repo, window_title_for};
 use crate::types::{AppEvent, ConfigOptionView, OpenRepoResult, PlansUpdate, Prefs, SessionKey};
 use crate::windows::{create_window, open_picker_window, window_label};
 
@@ -134,6 +134,9 @@ async fn open_repo(
         .open_repo(&label, PathBuf::from(&info.root))
         .await
         .map_err(|error| error.to_string())?;
+    if let Err(error) = window.set_title(&window_title_for(&info.root)) {
+        log::warn!("failed to set title after opening {}: {error}", info.root);
+    }
     let dir = prefs_dir(&app)?;
     let mut prefs = load_prefs(&dir);
     record_open(&mut prefs, &info.root);
