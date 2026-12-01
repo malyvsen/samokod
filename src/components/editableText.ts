@@ -3,7 +3,9 @@ export function extractText(root: HTMLElement): string {
 }
 
 /// Raw text of an editable root, untrimmed so caret offsets stay exact.
-/// `extractText` is the trimmed send-path read; ghost math uses this.
+/// Ghost suffixes never leak in: the display-only `[data-ghost]` span is
+/// skipped here, so every reader stays ghost-free. `extractText` is the
+/// trimmed send-path read; ghost math uses this.
 export function collectText(root: HTMLElement): string {
 	return collect(root);
 }
@@ -120,6 +122,7 @@ function collect(node: Node): string {
 		} else if (child.nodeName === "BR") {
 			text += "\n";
 		} else if (child.nodeType === Node.ELEMENT_NODE) {
+			if ((child as Element).hasAttribute("data-ghost")) continue;
 			if (isBlock(child as Element)) {
 				if (text !== "" && !text.endsWith("\n")) text += "\n";
 			}

@@ -1,7 +1,7 @@
 // Local skill discovery for the `/` ghost: the ACP catalog carries no
 // skills, so the ghost lists local ones from global and project skill
 // directories. Pure file IO, scanned once per window at `open_repo`.
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::types::CompletionView;
@@ -24,16 +24,14 @@ pub fn discover(repo_root: &Path) -> Vec<CompletionView> {
 /// Scan with an explicit home directory. Test seam: production passes the
 /// real home, tests pass a tempdir. Pure file IO.
 fn discover_with_home(repo_root: &Path, home: Option<&Path>) -> Vec<CompletionView> {
-    let mut found: HashMap<String, String> = HashMap::new();
+    let mut found: BTreeMap<String, String> = BTreeMap::new();
     for root in source_roots(repo_root, home) {
-        scan_root(&root, &mut found);
+        walk(&root, 0, &mut found);
     }
-    let mut out: Vec<CompletionView> = found
+    found
         .into_iter()
         .map(|(name, description)| CompletionView { name, description })
-        .collect();
-    out.sort_by(|a, b| a.name.cmp(&b.name));
-    out
+        .collect()
 }
 
 /// Every skill source in override order: global vendors first, then one
@@ -56,17 +54,13 @@ fn source_roots(repo_root: &Path, home: Option<&Path>) -> Vec<PathBuf> {
     roots
 }
 
-/// Merge one source root's skills into the shared map, later calls
-/// overwriting earlier ones. A directory holding `SKILL.md` directly is a
-/// nested skill and never descends further; other `*.md` files are flat
-/// skills. Hidden entries and `node_modules` are skipped everywhere.
-fn scan_root(root: &Path, found: &mut HashMap<String, String>) {
-    walk(root, 0, found);
-}
-
 /// One directory level of the walk. `depth` counts levels below the
-/// source root; deeper levels stay unvisited. Pure file IO.
-fn walk(dir: &Path, depth: usize, found: &mut HashMap<String, String>) {
+/// source root; deeper levels stay unvisited. A directory holding
+/// `SKILL.md` directly is a nested skill and never descends further;
+/// other `*.md` files are flat skills. Hidden entries and
+/// `node_modules` are skipped everywhere. Later calls overwrite earlier
+/// ones on ID collision. Pure file IO.
+fn walk(dir: &Path, depth: usize, found: &mut BTreeMap<String, String>) {
     let mut entries: Vec<PathBuf> = match std::fs::read_dir(dir) {
         Ok(entries) => entries
             .filter_map(|entry| entry.ok().map(|entry| entry.path()))
@@ -74,7 +68,7 @@ fn walk(dir: &Path, depth: usize, found: &mut HashMap<String, String>) {
         Err(_) => return,
     };
     entries.sort();
-    if has_skill_file(dir) {
+    if dir.join("SKILL.md").is_file() {
         if let Some(name) = dir.file_name().and_then(|name| name.to_str())
             && let Some(description) = skill_description(&dir.join("SKILL.md"))
         {
@@ -100,11 +94,6 @@ fn walk(dir: &Path, depth: usize, found: &mut HashMap<String, String>) {
             found.insert(stem.to_string(), description);
         }
     }
-}
-
-/// True when the directory holds a nested skill directly. Pure file IO.
-fn has_skill_file(dir: &Path) -> bool {
-    dir.join("SKILL.md").is_file()
 }
 
 /// The frontmatter `description` of one skill file, or `None` when the

@@ -308,11 +308,11 @@ pub(crate) fn merge_completions(
     merged
 }
 
-/// Store the catalog merged with this window's skills and emit it: the
-/// single route for `AvailableCommandsUpdate` and session spawns, so
+/// Store the ACP catalog merged with this window's skills and emit it:
+/// the single route for `AvailableCommandsUpdate` and session spawns, so
 /// catalog and skills merge in exactly one place. An empty catalog
 /// refreshes to the skill list alone.
-pub(crate) fn refresh_catalog_completions(
+pub(crate) fn refresh_completions(
     state: &Mutex<BackendState>,
     app: &AppHandle,
     window: &str,
@@ -326,31 +326,18 @@ pub(crate) fn refresh_catalog_completions(
         },
         None => catalog.to_vec(),
     };
-    refresh_completions(state, app, window, key, merged);
-}
-
-/// Store the merged completion list for one session and emit it so the
-/// ghost has data before any keystroke. Single store-and-emit primitive
-/// under the catalog merge above: callers pass the already-merged list.
-pub(crate) fn refresh_completions(
-    state: &Mutex<BackendState>,
-    app: &AppHandle,
-    window: &str,
-    key: &SessionKey,
-    commands: Vec<CompletionView>,
-) {
     if let Some(mut backend) = super::lock_backend(state)
         && let Some(win) = backend.windows.get_mut(window)
         && let Some(session) = win.sessions.get_mut(key)
     {
-        session.completions = commands.clone();
+        session.completions = merged.clone();
     }
     super::emit_event(
         app,
         window,
         AppEvent::AvailableCommands {
             session: key.clone(),
-            commands,
+            commands: merged,
         },
     );
 }
@@ -600,7 +587,7 @@ impl AgentManager {
             .await?;
         // Fresh sessions start with the skill list alone: the catalog
         // merges in when the server sends it.
-        refresh_catalog_completions(&self.state, &self.app, window, key, &[]);
+        refresh_completions(&self.state, &self.app, window, key, &[]);
         Ok((connection, session_id))
     }
 

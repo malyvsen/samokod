@@ -469,7 +469,7 @@ pub(crate) fn handle_notification(
                 .iter()
                 .map(super::session::completion_of)
                 .collect::<Vec<_>>();
-            super::session::refresh_catalog_completions(state, app, window, key, &catalog);
+            super::session::refresh_completions(state, app, window, key, &catalog);
         }
         acp::SessionUpdate::AgentMessageChunk(_) | acp::SessionUpdate::AgentThoughtChunk(_) => {}
         // Already streamed as agent text or thought above.

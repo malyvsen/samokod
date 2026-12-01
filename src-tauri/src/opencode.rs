@@ -187,10 +187,9 @@ fn edit_rules(rules: &[(&str, &str)]) -> Vec<Value> {
         .collect()
 }
 
-/// Shared read plus shell plus skill plus question-deny shell around per-agent edit
-/// and subagent rules. Array order is the contract: OpenCode grants the
-/// last matching rule.
-fn with_shell_questions_and_skill(mut permissions: Vec<Value>) -> Vec<Value> {
+/// Shared allow/deny rules around per-agent edit and subagent rules.
+/// Array order is the contract: OpenCode grants the last matching rule.
+fn with_shared_rules(mut permissions: Vec<Value>) -> Vec<Value> {
     permissions.push(rule("shell", "*", "allow"));
     permissions.push(rule("skill", "*", "allow"));
     permissions.push(rule("question", "*", "deny"));
@@ -216,7 +215,7 @@ fn scoping_permissions(plan: &PlanRef) -> Vec<Value> {
         (STATE_DENY_GLOB, "deny"),
         (ATTACHMENTS_DENY_GLOB, "deny"),
     ]));
-    let mut permissions = with_shell_questions_and_skill(permissions);
+    let mut permissions = with_shared_rules(permissions);
     permissions.extend(
         SCOPING_SUBAGENT_RULES
             .iter()
@@ -239,7 +238,7 @@ const SCOPING_SUBAGENT_RULES: [(&str, &str); 2] = [("*", "deny"), ("explore", "a
 fn work_permissions() -> Vec<Value> {
     let mut permissions = read_access();
     permissions.extend(edit_rules(&WORK_EDIT_RULES));
-    with_shell_questions_and_skill(permissions)
+    with_shared_rules(permissions)
 }
 
 /// Shared executing and evergreening edit shape. Denies land last so deny
@@ -260,7 +259,7 @@ const WORK_EDIT_RULES: [(&str, &str); 5] = [
 fn rebasing_permissions() -> Vec<Value> {
     let mut permissions = read_access();
     permissions.extend(edit_rules(&REBASING_EDIT_RULES));
-    let mut permissions = with_shell_questions_and_skill(permissions);
+    let mut permissions = with_shared_rules(permissions);
     permissions.push(rule("subagent", "*", "deny"));
     permissions
 }

@@ -14,11 +14,12 @@ export interface GhostToken {
 export function caretToken(text: string, offset: number): GhostToken | null {
 	const safe = Math.max(0, Math.min(offset, text.length));
 	const before = text.slice(0, safe);
-	const match = /(^|\s)(\/)([\w-]*)$/.exec(before);
+	const match = /^\s*\/([\w-]*)$/.exec(before);
 	if (match === null) return null;
-	const slashAt = (match.index ?? 0) + (match[1] ?? "").length;
-	if (!/^\s*$/.test(before.slice(0, slashAt))) return null;
-	return { query: match[3] ?? "", slashAt };
+	return {
+		query: match[1] ?? "",
+		slashAt: before.length - (match[1] ?? "").length - 1,
+	};
 }
 
 /// Best completion for a token: the first entry with the query as a
@@ -28,12 +29,12 @@ export function topMatch(
 	entries: CompletionView[],
 ): CompletionView | null {
 	if (token === null) return null;
-	const found = entries.find(
-		(entry) => entry.name.startsWith(token.query) && entry.name !== token.query,
+	return (
+		entries.find(
+			(entry) =>
+				entry.name.startsWith(token.query) && entry.name !== token.query,
+		) ?? null
 	);
-	if (found !== undefined) return found;
-	if (entries.some((entry) => entry.name === token.query)) return null;
-	return null;
 }
 
 /// Rewrite shape for accepting a completion: the token replaced in place
@@ -52,14 +53,12 @@ export function acceptToken(
 	};
 }
 
-/// Typed text of a compose box minus the ghost node: the ghost is
-/// display-only and must never leak into matching, committing, or
-/// sending. Untrimmed so caret offsets stay exact; callers trim for
-/// send-path reads.
+/// Typed text of a compose box. The ghost suffix is display-only and
+/// already excluded by `collectText`, so it never leaks into matching,
+/// committing, or sending. Untrimmed so caret offsets stay exact; callers
+/// trim for send-path reads.
 export function ghostText(node: HTMLElement): string {
-	const clone = node.cloneNode(true) as HTMLElement;
-	for (const ghost of clone.querySelectorAll("[data-ghost]")) ghost.remove();
-	return collectText(clone);
+	return collectText(node);
 }
 
 /// Caret offset within the typed text (ghost excluded). Null when the
