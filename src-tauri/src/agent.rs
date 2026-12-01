@@ -9,7 +9,8 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::awake;
 use crate::plans;
 use crate::types::{
-    AgentError, AppEvent, OpenRepoResult, PlansUpdate, Prefs, SessionKey, SessionRole,
+    AgentError, AppEvent, CompletionView, OpenRepoResult, PlansUpdate, Prefs, SessionKey,
+    SessionRole,
 };
 
 mod advance;
@@ -60,6 +61,10 @@ pub(crate) struct WindowState {
     /// from disk on open. The rebasing target is never stored: it always
     /// resolves live from `checkout_branch` at decision time.
     worktrees: HashMap<String, crate::worktrees::WorktreeRecord>,
+    /// Local skills for the `/` ghost, scanned once per window at
+    /// `open_repo`. Sessions merge this list with the ACP catalog on
+    /// spawn and on catalog updates.
+    skills: Vec<CompletionView>,
 }
 
 /// Spawn-time identity of one window: generation plus repo root. Async
@@ -222,6 +227,7 @@ impl WindowState {
         self.current = None;
         self.pending_scoping.clear();
         self.worktrees.clear();
+        self.skills.clear();
         self.clear_start_claims();
         self.branch_watch = None;
     }
@@ -482,6 +488,10 @@ impl AgentManager {
         crate::worktrees::prune(&repo_root)?;
         let canonical = crate::repo::canonical_repo_path(&repo_root.to_string_lossy());
         log::info!("open_repo window={window} path={canonical}");
+        // Local skills for the `/` ghost, scanned before the lock so file
+        // IO never runs under the mutex. Sessions merge this list with the
+        // catalog on spawn and on catalog updates.
+        let skills = crate::skills::discover(&repo_root);
         {
             let mut backend = lock_backend(&self.state).expect("state poisoned");
             // Same-repo-once gate: the canonical path is claimed under the
@@ -501,6 +511,7 @@ impl AgentManager {
             state.repo_root = Some(repo_root.clone());
             state.checkout_branch =
                 crate::branch::current_branch(&repo_root).unwrap_or_else(|| "HEAD".to_string());
+            state.skills = skills;
             // Crash recovery: surviving worktrees rejoin the map with
             // derived names; the rebasing target stays live.
             let scanned = plans::scan_plans(&repo_root);

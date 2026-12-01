@@ -14,6 +14,7 @@ mod plans;
 mod prefs;
 mod repo;
 mod repo_state;
+mod skills;
 mod spend;
 mod todos;
 mod types;

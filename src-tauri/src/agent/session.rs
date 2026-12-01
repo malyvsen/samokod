@@ -2,6 +2,7 @@
 // plan directory name plus role. Spawning is lazy on the first prompt,
 // except the eager executing start after approval.
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -290,9 +291,47 @@ pub(crate) fn completion_of(command: &crate::acp::AvailableCommand) -> Completio
     }
 }
 
+/// Merge the ACP catalog with local skills into one completion list:
+/// catalog order first, skills appended for IDs the catalog lacks.
+/// Command-wins on ID collision, exactly as OpenCode lists it. Pure.
+pub(crate) fn merge_completions(
+    catalog: &[CompletionView],
+    skills: &[CompletionView],
+) -> Vec<CompletionView> {
+    let mut seen: HashSet<&str> = catalog.iter().map(|entry| entry.name.as_str()).collect();
+    let mut merged = catalog.to_vec();
+    for skill in skills {
+        if seen.insert(skill.name.as_str()) {
+            merged.push(skill.clone());
+        }
+    }
+    merged
+}
+
+/// Store the catalog merged with this window's skills and emit it: the
+/// single route for `AvailableCommandsUpdate` and session spawns, so
+/// catalog and skills merge in exactly one place. An empty catalog
+/// refreshes to the skill list alone.
+pub(crate) fn refresh_catalog_completions(
+    state: &Mutex<BackendState>,
+    app: &AppHandle,
+    window: &str,
+    key: &SessionKey,
+    catalog: &[CompletionView],
+) {
+    let merged = match super::lock_backend(state) {
+        Some(backend) => match backend.windows.get(window) {
+            Some(win) => merge_completions(catalog, &win.skills),
+            None => catalog.to_vec(),
+        },
+        None => catalog.to_vec(),
+    };
+    refresh_completions(state, app, window, key, merged);
+}
+
 /// Store the merged completion list for one session and emit it so the
-/// ghost has data before any keystroke. Single route for catalog updates
-/// and skill merges: callers pass the already-merged list.
+/// ghost has data before any keystroke. Single store-and-emit primitive
+/// under the catalog merge above: callers pass the already-merged list.
 pub(crate) fn refresh_completions(
     state: &Mutex<BackendState>,
     app: &AppHandle,
@@ -559,6 +598,9 @@ impl AgentManager {
         let (connection, session_id, _) = self
             .spawn_session(window, &repo_root, &branch, plan, agent, &instructions)
             .await?;
+        // Fresh sessions start with the skill list alone: the catalog
+        // merges in when the server sends it.
+        refresh_catalog_completions(&self.state, &self.app, window, key, &[]);
         Ok((connection, session_id))
     }
 
@@ -1184,5 +1226,46 @@ mod tests {
     fn fresh_sessions_start_without_completions() {
         let live = LiveSession::fresh(crate::repo_state::RepoState::default());
         assert!(live.completions.is_empty());
+    }
+
+    #[test]
+    fn merge_keeps_catalog_order_with_command_wins() {
+        let catalog = vec![
+            crate::types::CompletionView {
+                name: "review".to_string(),
+                description: "catalog review".to_string(),
+            },
+            crate::types::CompletionView {
+                name: "compact".to_string(),
+                description: "compact".to_string(),
+            },
+        ];
+        let skills = vec![
+            crate::types::CompletionView {
+                name: "review".to_string(),
+                description: "skill review loses".to_string(),
+            },
+            crate::types::CompletionView {
+                name: "plan-ui".to_string(),
+                description: "skill".to_string(),
+            },
+        ];
+        assert_eq!(
+            merge_completions(&catalog, &skills),
+            vec![
+                crate::types::CompletionView {
+                    name: "review".to_string(),
+                    description: "catalog review".to_string(),
+                },
+                crate::types::CompletionView {
+                    name: "compact".to_string(),
+                    description: "compact".to_string(),
+                },
+                crate::types::CompletionView {
+                    name: "plan-ui".to_string(),
+                    description: "skill".to_string(),
+                },
+            ]
+        );
     }
 }
