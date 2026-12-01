@@ -36,18 +36,6 @@ pub fn canonical_repo_path(path: &str) -> String {
     trimmed.to_string()
 }
 
-/// Native window title for an open repo: `Samokod - {name}` where `name`
-/// is the repo root's last path component, falling back to the full root
-/// when there is no file name (covers `/` and trailing-slash inputs).
-pub fn window_title_for(root: &str) -> String {
-    let name = Path::new(root)
-        .file_name()
-        .map(|name| name.to_string_lossy().to_string())
-        .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| root.to_string());
-    format!("Samokod - {name}")
-}
-
 fn run_git(cwd: &Path, args: &[&str]) -> Result<String, String> {
     let output = crate::git::command(cwd)
         .args(args)
@@ -120,20 +108,5 @@ mod tests {
             canonical_repo_path(&link.to_string_lossy()),
             canonical_repo_path(&dir.path().to_string_lossy())
         );
-    }
-
-    #[test]
-    fn window_title_uses_last_path_component() {
-        assert_eq!(window_title_for("/Users/foo/samokod"), "Samokod - samokod");
-    }
-
-    #[test]
-    fn window_title_handles_trailing_slash() {
-        assert_eq!(window_title_for("/Users/foo/samokod/"), "Samokod - samokod");
-    }
-
-    #[test]
-    fn window_title_falls_back_to_full_root() {
-        assert_eq!(window_title_for("/"), "Samokod - /");
     }
 }

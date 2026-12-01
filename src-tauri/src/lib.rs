@@ -35,9 +35,9 @@ use crate::menu::{
     set_new_plan_enabled,
 };
 use crate::prefs::{load_prefs, record_open, save_prefs};
-use crate::repo::{RepoInfo, validate_repo, window_title_for};
+use crate::repo::{RepoInfo, validate_repo};
 use crate::types::{AppEvent, ConfigOptionView, OpenRepoResult, PlansUpdate, Prefs, SessionKey};
-use crate::windows::{create_window, open_picker_window, window_label};
+use crate::windows::{create_window, open_picker_window, window_label, window_title_for};
 
 fn specta_builder() -> Builder<tauri::Wry> {
     Builder::new()

@@ -1,7 +1,7 @@
 // Window identity and factory: labels, lookup, and creation.
 // Every window owns one repo; labels are `main` for the first window and
 // `window-N` for the rest.
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager, WebviewWindowBuilder};
 
@@ -27,6 +27,17 @@ pub(crate) fn allocate_window_label(existing: &[String]) -> String {
         }
     }
     format!("window-{}", max + 1)
+}
+
+/// Native window title for an open repo: `Samokod - <repo dir name>`.
+/// Falls back to the full root when there is no file name (covers `/`
+/// and trailing-slash inputs). Pure.
+pub(crate) fn window_title_for(root: &str) -> String {
+    let name = Path::new(root)
+        .file_name()
+        .map(|name| name.to_string_lossy())
+        .unwrap_or_else(|| root.into());
+    format!("Samokod - {name}")
 }
 
 /// Shared window factory: label `window-N`, same title, size, and min size
@@ -103,6 +114,21 @@ pub(crate) fn open_picker_window(app: &AppHandle, reason: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn title_uses_last_path_component() {
+        assert_eq!(window_title_for("/Users/foo/samokod"), "Samokod - samokod");
+    }
+
+    #[test]
+    fn title_handles_trailing_slash() {
+        assert_eq!(window_title_for("/Users/foo/samokod/"), "Samokod - samokod");
+    }
+
+    #[test]
+    fn title_falls_back_to_full_root() {
+        assert_eq!(window_title_for("/"), "Samokod - /");
+    }
 
     #[test]
     fn labels_allocate_monotonically_above_live_labels() {
