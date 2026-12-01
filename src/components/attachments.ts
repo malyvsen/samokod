@@ -34,7 +34,7 @@ export async function fileToBase64(file: File): Promise<string> {
 // Attachment ref as the agent sees it: backticked repo-relative path.
 // Backticks keep even a fallback absolute path from reading as a slash
 // command. Pure.
-export function attachmentRef(path: string): string {
+function attachmentRef(path: string): string {
 	return `\`${path}\``;
 }
 

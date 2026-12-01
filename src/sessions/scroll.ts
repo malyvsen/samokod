@@ -25,7 +25,7 @@ export function usePinnedTranscript(
 		lastSelectedRef.current = selectedId;
 		const node = scrollRef.current;
 		if (node === null) return;
-		if (shouldAutoScroll(pinnedRef.current, selectionChanged)) {
+		if (pinnedRef.current || selectionChanged) {
 			node.scrollTop = node.scrollHeight;
 			pinnedRef.current = true;
 		}
@@ -46,8 +46,4 @@ export function isPinned(metrics: {
 		metrics.scrollHeight - metrics.scrollTop - metrics.clientHeight <=
 		NEAR_BOTTOM_PX
 	);
-}
-
-export function shouldAutoScroll(pinned: boolean, selectionChanged: boolean) {
-	return pinned || selectionChanged;
 }

@@ -132,7 +132,7 @@ describe("plans panel", () => {
 			expect(props.onNewPlan).toHaveBeenCalledTimes(1);
 		});
 
-		test("renders all six sections in fixed order", () => {
+		test("renders all sections in fixed order", () => {
 			render(
 				<PlansPanel
 					{...panelProps([executingPlan(), scopingPlan(), rebasingPlan()])}
@@ -1213,8 +1213,8 @@ describe("plans panel", () => {
 		});
 	});
 
-	describe("styling", () => {
-		test("executing headers show an ETA and a bar", () => {
+	describe("bar", () => {
+		test("executing headers render a gutter and bar track", () => {
 			const plan = testEntryWith(
 				"2026-09-25.10-54-59.slug",
 				"executing",

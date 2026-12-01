@@ -22,7 +22,7 @@ beforeEach(() => {
 	windowListen.mockReset();
 });
 
-describe("app events", () => {
+describe("onAppEvent", () => {
 	function mockSubscriptions(deferred: boolean) {
 		const windowHandlers = new Set<TauriHandler>();
 		const globalHandlers = new Set<TauriHandler>();
