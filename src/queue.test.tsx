@@ -125,14 +125,40 @@ describe("message queue", () => {
 		expect(screen.getByText("followup")).toBeInTheDocument();
 	});
 
-	test("STOP keeps the queue and sends the head next", async () => {
+	test("STOP holds the queue until explicit send", async () => {
 		const user = await startWorking();
 		await user.keyboard("followup{Enter}");
 		await user.click(screen.getByRole("button", { name: "Stop this turn" }));
+		expect(api.cancelTurn).toHaveBeenCalledTimes(1);
+		expect(api.sendPrompt).toHaveBeenCalledTimes(1);
+		expect(queuedBadges()).toHaveLength(1);
+		expect(screen.getByText("followup")).toBeInTheDocument();
+	});
+
+	test("STOP settle does not drain; explicit send drains once", async () => {
+		const user = await startWorking();
+		await user.keyboard("followup{Enter}");
+		await user.click(screen.getByRole("button", { name: "Stop this turn" }));
+		expect(api.sendPrompt).toHaveBeenCalledTimes(1);
+		await user.click(
+			screen.getByRole("textbox", { name: "Queue a follow-up…" }),
+		);
+		await user.keyboard("during{Enter}");
+		expect(api.sendPrompt).toHaveBeenCalledTimes(1);
+		expect(queuedBadges()).toHaveLength(2);
+		emitAppEvent(api, { type: "turn_done", session: testKey() });
+		expect(api.sendPrompt).toHaveBeenCalledTimes(1);
+		expect(queuedBadges()).toHaveLength(2);
+		await user.click(
+			screen.getByRole("textbox", { name: "Ask for a change…" }),
+		);
+		await user.keyboard("go{Enter}");
 		await vi.waitFor(() =>
 			expect(api.sendPrompt).toHaveBeenCalledWith(testKey(), "followup"),
 		);
-		expect(queuedBadges()).toHaveLength(0);
+		expect(api.sendPrompt).toHaveBeenCalledTimes(2);
+		expect(queuedBadges()).toHaveLength(2);
+		expect(screen.getAllByText("followup")).toHaveLength(1);
 	});
 
 	test("approval never auto-drains", async () => {

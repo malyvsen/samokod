@@ -112,7 +112,12 @@ export function App() {
 	const queue = useSessionQueues(selectedKey);
 
 	const status = agentStatusOf(chat);
-	const busy = isSessionBusy(chat);
+	// STOP arms this per-session guard; the settling TurnDone consumes it
+	// without draining, so the queue holds until an explicit send.
+	const stoppingRef = useRef<Set<string>>(new Set());
+	const stoppingSelected =
+		selectedId !== null && stoppingRef.current.has(selectedId);
+	const busy = isSessionBusy(chat) || stoppingSelected;
 
 	const selectedRef = useRef<SessionKey | null>(null);
 	selectedRef.current = selectedKey;
@@ -212,6 +217,10 @@ export function App() {
 	const maybeDrain = useCallback(
 		(key: SessionKey, status: AgentStatus) => {
 			const sessionId = sessionKeyOf(key);
+			if (stoppingRef.current.has(sessionId)) {
+				console.info(`queue drain skip session=${sessionId} reason=stopped`);
+				return;
+			}
 			const head = queue.takeNext(key, status);
 			if (head === null) {
 				const snapshot = queue.peek(key);
@@ -257,10 +266,23 @@ export function App() {
 				);
 			}
 			const next = applyChats((current) => applySessionEvent(current, event));
+			if (event.type === "turn_done" || event.type === "turn_failed") {
+				const sessionId = sessionKeyOf(event.session);
+				if (stoppingRef.current.has(sessionId)) {
+					stoppingRef.current.delete(sessionId);
+					console.info(`queue drain skip session=${sessionId} reason=stopped`);
+					return;
+				}
+			}
 			if (event.type === "turn_done") {
 				maybeDrain(event.session, drainStatusFor(next, event.session));
 			}
 			if (event.type === "history_done") {
+				const historyId = sessionKeyOf(event.session);
+				if (stoppingRef.current.has(historyId)) {
+					console.info(`queue drain skip session=${historyId} reason=stopped`);
+					return;
+				}
 				const status = drainStatusFor(next, event.session);
 				if (status === "idle") maybeDrain(event.session, status);
 				else
@@ -367,6 +389,10 @@ export function App() {
 		}
 		queue.setEditing(key, null);
 		if (decision.kind === "drain") {
+			if (stoppingRef.current.has(sessionId)) {
+				console.info(`queue drain skip session=${sessionId} reason=stopped`);
+				return;
+			}
 			const head = decision.head;
 			queue.remove(key, head.id);
 			console.info(
@@ -489,7 +515,7 @@ export function App() {
 		if (text === "" || readOnly || key === null) return;
 		draft.onDraftSent();
 		const sessionId = sessionKeyOf(key);
-		if (busy) {
+		if (busy || stoppingRef.current.has(sessionId)) {
 			const queueLenAfter = queue.peek(key).items.length + 1;
 			console.info(
 				`queue enqueue session=${sessionId} queueLenAfter=${queueLenAfter} textLen=${text.length}`,
@@ -528,6 +554,7 @@ export function App() {
 	async function handleStop() {
 		const key = selectedRef.current;
 		if (key === null) return;
+		const sessionId = sessionKeyOf(key);
 		const holds = isWorkRole(key.role);
 		let stopped = true;
 		try {
@@ -551,10 +578,12 @@ export function App() {
 						]
 					: chat.transcript,
 		}));
+		if (!stopped) return;
 		const current = selectedChat(chatsRef.current, key);
 		if (current?.failed) return;
 		if (current?.start.kind === "replaying") return;
-		maybeDrain(key, "idle");
+		stoppingRef.current.add(sessionId);
+		console.info(`queue stop-hold session=${sessionId}`);
 	}
 
 	async function handleSelect(key: SessionKey) {
@@ -632,6 +661,7 @@ export function App() {
 	async function handleRetry() {
 		const key = selectedRef.current;
 		if (busy || readOnly || key === null) return;
+		if (stoppingRef.current.has(sessionKeyOf(key))) return;
 		updateChat(key, (chat) => ({ ...chat, failed: false }));
 		try {
 			const retried = await retryLast(key);
