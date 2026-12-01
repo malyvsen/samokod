@@ -253,6 +253,156 @@ describe("plan", () => {
 		expect(textbox()).toBe(box);
 	});
 
+	test("viewed scoping follows its rename to executing", async () => {
+		api.openRepo.mockResolvedValue({
+			repo_root: "/repo",
+			branch: "feature",
+			plans: [
+				testEntry("aaa", "scoping", "Alpha", true),
+				testEntry("zzz", "scoping", "Zed", true),
+			],
+			selected: { plan: "aaa", role: "scoping" },
+			config_defaults: testDefaults(),
+		});
+		await openChat(api);
+		emitAppEvent(api, {
+			type: "agent_text",
+			session: { plan: "aaa", role: "scoping" },
+			chunk: "aaa scoping chat",
+		});
+		emitAppEvent(api, {
+			type: "turn_done",
+			session: { plan: "aaa", role: "scoping" },
+		});
+		emitAppEvent(api, {
+			type: "agent_text",
+			session: { plan: "aaa.slug", role: "executing" },
+			chunk: "aaa executing chat",
+		});
+		emitAppEvent(api, {
+			type: "turn_done",
+			session: { plan: "aaa.slug", role: "executing" },
+		});
+		expect(screen.getByText("aaa scoping chat")).toBeInTheDocument();
+		emitAppEvent(api, {
+			type: "plans_changed",
+			plans: [
+				testEntry("zzz", "scoping", "Zed", true),
+				testEntry("aaa.slug", "executing", "Alpha", true),
+			],
+			selected: { plan: "zzz", role: "scoping" },
+		});
+		await screen.findByText("aaa executing chat");
+		expect(screen.queryByText("aaa scoping chat")).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("textbox", { name: "Ask for a change…" }),
+		).toBeInTheDocument();
+	});
+
+	test("viewed executing advances to rebasing when the row starts", async () => {
+		api.openRepo.mockResolvedValue({
+			repo_root: "/repo",
+			branch: "feature",
+			plans: [testEntry("aaa", "executing", "Alpha", true)],
+			selected: { plan: "aaa", role: "executing" },
+			config_defaults: testDefaults(),
+		});
+		await openChat(api);
+		emitAppEvent(api, {
+			type: "agent_text",
+			session: { plan: "aaa", role: "executing" },
+			chunk: "aaa executing chat",
+		});
+		emitAppEvent(api, {
+			type: "turn_done",
+			session: { plan: "aaa", role: "executing" },
+		});
+		emitAppEvent(api, {
+			type: "agent_text",
+			session: { plan: "aaa", role: "rebasing" },
+			chunk: "aaa rebasing chat",
+		});
+		emitAppEvent(api, {
+			type: "turn_done",
+			session: { plan: "aaa", role: "rebasing" },
+		});
+		expect(screen.getByText("aaa executing chat")).toBeInTheDocument();
+		emitAppEvent(api, {
+			type: "plans_changed",
+			plans: [testEntry("aaa", "rebasing", "Alpha", true)],
+			selected: { plan: "aaa", role: "rebasing" },
+		});
+		await screen.findByText("aaa rebasing chat");
+		expect(screen.queryByText("aaa executing chat")).not.toBeInTheDocument();
+	});
+
+	test("history viewer stays on scoping while the head advances", async () => {
+		api.openRepo.mockResolvedValue({
+			repo_root: "/repo",
+			branch: "feature",
+			plans: [testEntry("aaa", "executing", "Alpha", true)],
+			selected: { plan: "aaa", role: "scoping" },
+			config_defaults: testDefaults(),
+		});
+		await openChat(api);
+		emitAppEvent(api, {
+			type: "agent_text",
+			session: { plan: "aaa", role: "scoping" },
+			chunk: "aaa scoping chat",
+		});
+		emitAppEvent(api, {
+			type: "turn_done",
+			session: { plan: "aaa", role: "scoping" },
+		});
+		emitAppEvent(api, {
+			type: "agent_text",
+			session: { plan: "aaa", role: "rebasing" },
+			chunk: "aaa rebasing chat",
+		});
+		emitAppEvent(api, {
+			type: "turn_done",
+			session: { plan: "aaa", role: "rebasing" },
+		});
+		expect(screen.getByText("aaa scoping chat")).toBeInTheDocument();
+		emitAppEvent(api, {
+			type: "plans_changed",
+			plans: [testEntry("aaa", "rebasing", "Alpha", true)],
+			selected: { plan: "aaa", role: "rebasing" },
+		});
+		expect(screen.getByText("aaa scoping chat")).toBeInTheDocument();
+		expect(screen.queryByText("aaa rebasing chat")).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("textbox", { name: "Ask for a change…" }),
+		).toBeInTheDocument();
+	});
+
+	test("executing stays put when the plan completes", async () => {
+		api.openRepo.mockResolvedValue({
+			repo_root: "/repo",
+			branch: "feature",
+			plans: [testEntry("aaa", "executing", "Alpha", true)],
+			selected: { plan: "aaa", role: "executing" },
+			config_defaults: testDefaults(),
+		});
+		await openChat(api);
+		emitAppEvent(api, {
+			type: "agent_text",
+			session: { plan: "aaa", role: "executing" },
+			chunk: "aaa executing chat",
+		});
+		emitAppEvent(api, {
+			type: "turn_done",
+			session: { plan: "aaa", role: "executing" },
+		});
+		expect(screen.getByText("aaa executing chat")).toBeInTheDocument();
+		emitAppEvent(api, {
+			type: "plans_changed",
+			plans: [testEntry("aaa", "completed", "Alpha", true)],
+			selected: { plan: "aaa", role: "executing" },
+		});
+		expect(screen.getByText("aaa executing chat")).toBeInTheDocument();
+	});
+
 	test("background execute response keeps viewing", async () => {
 		api.openRepo.mockResolvedValue({
 			repo_root: "/repo",

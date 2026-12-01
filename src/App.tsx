@@ -117,6 +117,8 @@ export function App() {
 	const selectedRef = useRef<SessionKey | null>(null);
 	selectedRef.current = selectedKey;
 	const chatsRef = useRef<Chats>({});
+	const plansRef = useRef<PlanEntry[]>([]);
+	plansRef.current = plans;
 	const handleNewPlanRef = useRef<() => void>(() => {});
 
 	// Single write path for chats. The ref publishes synchronously so events
@@ -136,6 +138,7 @@ export function App() {
 	);
 
 	const applyPlans = useCallback((update: PlansUpdate) => {
+		plansRef.current = update.plans;
 		setPlans(update.plans);
 		setSelectedKey(update.selected);
 		setConfigDefaults(update.config_defaults);
@@ -143,6 +146,7 @@ export function App() {
 
 	const applyOwnedUpdate = useCallback(
 		(oldPlan: string, update: PlansUpdate) => {
+			plansRef.current = update.plans;
 			setPlans(update.plans);
 			setConfigDefaults(update.config_defaults);
 			if (selectedRef.current?.plan === oldPlan) {
@@ -224,8 +228,10 @@ export function App() {
 	const handleEvent = useCallback(
 		(event: AppEvent) => {
 			if (event.type === "plans_changed") {
+				const prevPlans = plansRef.current;
+				plansRef.current = event.plans;
 				setPlans(event.plans);
-				setSelectedKey((prev) => repairSelection(event.plans, prev));
+				setSelectedKey((prev) => repairSelection(event.plans, prev, prevPlans));
 				return;
 			}
 			if (event.type === "branch_changed") {
