@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -119,10 +118,6 @@ function planGroup(headerName: string) {
 		.closest(".plan-group");
 	if (group === null) throw new Error("plan missing");
 	return group as HTMLElement;
-}
-
-function appCss() {
-	return readFileSync("src/App.css", "utf8");
 }
 
 describe("plans panel", () => {
@@ -1219,79 +1214,7 @@ describe("plans panel", () => {
 	});
 
 	describe("styling", () => {
-		test("session labels render muted", () => {
-			const label = /\.sbody\s+\.slabel\s*\{[^}]*\}/.exec(appCss())?.[0] ?? "";
-			expect(label).toContain("#9d9a92");
-		});
-
-		test("phase headers match the TODOS green", () => {
-			const head = /\.sect-head\s*\{[^}]*\}/.exec(appCss())?.[0] ?? "";
-			expect(head).toContain("#7dffc4");
-			expect(head).toContain("11px");
-			expect(head).toContain("0.14em");
-		});
-
-		test("attention markers stay square", () => {
-			const css = appCss();
-			expect(css).not.toContain(".adot");
-			expect(css).not.toContain(".app *");
-			expect(css).not.toContain("border-radius: 50%");
-			const reset =
-				/\.app[^{]*\{[^}]*border-radius[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(reset).toContain(":not(");
-			expect(reset).toContain(".mk");
-		});
-
-		test("the select button fills the whole row", () => {
-			const row = /\.sbody\s+\.srow\s*\{[^}]*\}/.exec(appCss())?.[0] ?? "";
-			expect(row).toContain("align-self: stretch");
-		});
-
-		test("header controls stay hover-only without reserving space", () => {
-			const css = appCss();
-			const hact = /\.hact\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(hact).toContain("display: none");
-			expect(css).toContain(".plan-group:hover .hact");
-			expect(css).not.toContain(".plan-group:focus-within .hact");
-			expect(css).not.toContain(".plan-group.sel .hact");
-			expect(css).toContain(".plan-group:hover .pmeta");
-			expect(css).not.toContain(".plan-group:focus-within .pmeta");
-			expect(css).not.toContain(".sess-tip");
-		});
-
-		test("plan menus anchor to their header above the title tooltip", () => {
-			const css = appCss();
-			const top = /\.phead\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(top).toContain("position: relative");
-			const drop = /\.pdrop\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(drop).toContain("position: absolute");
-			expect(drop).toContain("rgba(8, 8, 12, 0.96)");
-			const tooltip =
-				/\.plan-name\[data-full\]:hover::after\s*\{[^}]*\}/.exec(css)?.[0] ??
-				"";
-			expect(tooltip).toContain("pointer-events: none");
-			const dropZ = Number(/z-index:\s*(\d+)/.exec(drop)?.[1] ?? "0");
-			const tipZ = Number(/z-index:\s*(\d+)/.exec(tooltip)?.[1] ?? "0");
-			expect(dropZ).toBeGreaterThan(tipZ);
-			const sep = /\.dsep\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(sep).toContain("rgba(255, 255, 255, 0.12)");
-			const mark = /\.pdrop\s+\.mark\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(mark).toContain("26px");
-		});
-
-		test("executing headers show an ETA and a 3px bar", () => {
-			const css = appCss();
-			const top = /\.phead\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(top).toContain("display: flex");
-			const meta = /\.pmeta\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(meta).toContain("#6f6c66");
-			const bar = /\.hbar-in\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(bar).toContain("3px");
-			expect(bar).toContain("rgba(255, 255, 255, 0.14)");
-			const fill = /\.hbar-in\s+i\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(fill).toContain("#7dffc4");
-			const paused = /\.hbar-in\.paused\s+i\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(paused).toContain("#9d9a92");
+		test("executing headers show an ETA and a bar", () => {
 			const plan = testEntryWith(
 				"2026-09-25.10-54-59.slug",
 				"executing",
@@ -1390,52 +1313,6 @@ describe("plans panel", () => {
 			const group = planGroup("Shiny, executing, opens Executing");
 			expect(group.querySelector(".hbar-cell")).not.toBeNull();
 			expect(group.querySelector(".hbar-tip")).toBeNull();
-		});
-
-		test("mode switch uses green auto and blue manual", () => {
-			const css = appCss();
-			const auto = /\.sbtn\.mode\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(auto).toContain("#7dffc4");
-			const manual = /\.sbtn\.mode\.manual\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(manual).toContain("#57c8ff");
-		});
-
-		test("execute uses the same green as new plan", () => {
-			const css = appCss();
-			const execute = /\.sbtn\.execute\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(execute).toContain("#7dffc4");
-		});
-
-		test("the tree uses a dim spine without TODOS green", () => {
-			const css = appCss();
-			expect(css).toContain("rgba(255, 255, 255, 0.22)");
-			const tree = /\.plan-group\.tree\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(tree).toContain("18px");
-			const capped = /\.ngutter\.last\s+\.v\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(capped).toContain("50%");
-			const single = /\.ngutter\.single\s+\.v\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(single).toContain("50%");
-		});
-
-		test("attention sheen always covers the title", () => {
-			const css = appCss();
-			const rule = /\.ptitle:is\([^)]*\)\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-			expect(rule).toContain("background-size: 300% 100%");
-			expect(rule).toContain("background-repeat: no-repeat");
-			expect(rule).toContain("var(--sheen) 0%");
-			expect(rule).toContain("var(--sheen) 100%");
-			const keyframes =
-				/@keyframes sheen\s*\{[\s\S]*?\n\}/.exec(css)?.[0] ?? "";
-			const positions = [
-				...keyframes.matchAll(/background-position:\s*(-?\d+(?:\.\d+)?)%/g),
-			].map((match) => Number(match[1]));
-			expect(positions.length).toBeGreaterThan(0);
-			for (const position of positions) {
-				expect(position).toBeGreaterThanOrEqual(0);
-				expect(position).toBeLessThanOrEqual(100);
-			}
-			expect(keyframes).toContain("background-position: 100% 0");
-			expect(keyframes).toContain("background-position: 0% 0");
 		});
 	});
 

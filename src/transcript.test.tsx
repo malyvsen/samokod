@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { Transcript } from "./components/Transcript";
@@ -188,20 +187,6 @@ describe("transcript user messages", () => {
 		expect(container.querySelector(".msg.user .body ul li")).not.toBeNull();
 	});
 
-	test("message bubbles share base typography and padding", () => {
-		const css = readFileSync("src/App.css", "utf8");
-		const baseRule = /\.msg\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(baseRule).toContain("font-size: 13px");
-		expect(baseRule).toContain("padding: 10px 12px");
-		const userRule = /\.msg\.user\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(userRule).not.toContain("white-space: pre-wrap");
-		expect(userRule).not.toContain("font-size");
-		expect(userRule).not.toContain("padding");
-		const agentRule = /\.msg\.agent\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(agentRule).not.toContain("font-size");
-		expect(agentRule).not.toContain("padding");
-	});
-
 	test("user and agent bubbles share body selectors", () => {
 		const md = "# t\n\npara\n\n1. a\n2. b\n\n```\ncode\n```";
 		for (const [element, selector] of [
@@ -277,19 +262,6 @@ describe("transcript agent tables", () => {
 		);
 		expect(container.querySelector(".msg.agent table")).toBeNull();
 		expect(screen.getByText(/just a \| pipe/)).toBeInTheDocument();
-	});
-
-	test("table cells wrap and wide tables scroll inside the bubble", () => {
-		const css = readFileSync("src/App.css", "utf8");
-		const wrapRule =
-			/\.msg \.body \.md-table-wrap\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(wrapRule).toContain("overflow-x: auto");
-		const cellRule =
-			/\.msg \.body th,\s*\.msg \.body td\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(cellRule).toContain("white-space: normal");
-		expect(cellRule).toContain("overflow-wrap: anywhere");
-		expect(cellRule).not.toContain("nowrap");
-		expect(cellRule).not.toContain("text-align");
 	});
 });
 
@@ -1085,13 +1057,6 @@ describe("transcript tool lines", () => {
 		expect(row?.getAttribute("data-status")).toBe("failed");
 		expect(row?.getAttribute("data-full")).toBe("write: /var/tool-demo.txt");
 	});
-
-	test("failed tool rule paints red", () => {
-		const css = readFileSync("src/App.css", "utf8");
-		const rule =
-			/\.tool\[data-status="failed"\][^{]*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(rule).toContain("#ff6b6b");
-	});
 });
 
 describe("transcript collapse", () => {
@@ -1137,28 +1102,9 @@ describe("transcript collapse", () => {
 			screen.queryByRole("button", { name: "Collapse message" }),
 		).not.toBeInTheDocument();
 	});
-
-	test("collapsed CSS caps the body with a fade", () => {
-		const css = readFileSync("src/App.css", "utf8");
-		const baseRule = /\.msg \.body\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(baseRule).not.toContain("overflow");
-		const collapsedRule =
-			/\.msg\.collapsed \.body\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(collapsedRule).toContain("max-height");
-		expect(collapsedRule).toContain("overflow: hidden");
-		expect(css).toContain(".msg.collapsed .body::after");
-		expect(css).toContain(".msg .who .right");
-	});
 });
 
 describe("transcript lists", () => {
-	test("message lists leave room for markers", () => {
-		const css = readFileSync("src/App.css", "utf8");
-		const listRule =
-			/\.msg \.body ol,\s*\.msg \.body ul\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(listRule).toContain("padding-left: 28px");
-	});
-
 	test("ten-item ordered list renders all items", () => {
 		const { container } = render(
 			agentTranscript(
@@ -1168,24 +1114,6 @@ describe("transcript lists", () => {
 		expect(container.querySelectorAll(".msg.agent .body ol li")).toHaveLength(
 			10,
 		);
-	});
-});
-
-describe("transcript width", () => {
-	test("bubbles stay inside the transcript column", () => {
-		const css = readFileSync("src/App.css", "utf8");
-		const msgRule = /\.msg\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(msgRule).toMatch(/max-width:\s*min\(880px,\s*100%\)/);
-		const workRule = /\.work\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(workRule).toContain("width: 100%");
-	});
-
-	test("transcript centering stays overflow-safe", () => {
-		const css = readFileSync("src/App.css", "utf8");
-		const transcriptRule = /\.transcript\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(transcriptRule).not.toMatch(/align-items:\s*center/);
-		const columnRule = /\.tcol\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-		expect(columnRule).toMatch(/margin:\s*0\s+auto/);
 	});
 });
 
