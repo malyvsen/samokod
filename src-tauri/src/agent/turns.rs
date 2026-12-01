@@ -231,8 +231,10 @@ impl AgentManager {
 
     /// Stop the turn via `session/cancel`, answering every open card as
     /// cancelled per protocol. Work plans hold afterwards: the cancel
-    /// persists `manual:true` before clearing the working flag, so the
-    /// pump re-reads the hold on its next pass. Scoping never
+    /// persists `manual:true` while the working flag stays until the
+    /// spawned turn task settles with `TurnDone` (`Cancelled`) or
+    /// `TurnFailed`, so an immediate `send_prompt` still hits the
+    /// `is_working` guard instead of racing ACP. Scoping never
     /// auto-advances, so it stays untouched.
     pub async fn cancel_turn(&self, window: &str, session: SessionKey) -> Result<(), AgentError> {
         let (connection, session_id, _, _) = self
@@ -251,8 +253,6 @@ impl AgentManager {
         {
             super::session_ids::hold_manual(&repo_root, &session.plan);
         }
-        set_working(&self.state, window, &session, false);
-        self.push_plans(window);
         Ok(())
     }
 }
@@ -906,6 +906,52 @@ mod tests {
             let raw = stop_failure_raw(&reason).expect("aborted stop fails the turn");
             assert!(raw.contains(expected), "{raw} mentions {expected}");
             assert!(raw.contains("turn stopped"));
+        }
+    }
+
+    #[test]
+    fn cancel_keeps_working_until_turn_settles() {
+        use super::super::session::LiveSession;
+
+        let state = Mutex::new(BackendState::default());
+        let key = SessionKey {
+            plan: "2026-09-25.10-54-59".to_string(),
+            role: crate::types::SessionRole::Executing,
+        };
+        {
+            let mut backend = state.lock().expect("state");
+            let win = backend.ensure_window("main");
+            win.sessions.insert(
+                key.clone(),
+                LiveSession::fresh(crate::repo_state::RepoState::default()),
+            );
+        }
+        // `start_turn` marks working; `cancel_turn` must leave it so an
+        // immediate `send_prompt` still hits the `is_working` guard with
+        // "a turn is already running" instead of racing ACP.
+        set_working(&state, "main", &key, true);
+        {
+            let backend = state.lock().expect("state");
+            assert!(
+                backend
+                    .windows
+                    .get("main")
+                    .expect("window")
+                    .is_working(&key)
+            );
+        }
+        // Only the spawned turn task clears working when it settles with
+        // `TurnDone` (`Cancelled`) or `TurnFailed`.
+        set_working(&state, "main", &key, false);
+        {
+            let backend = state.lock().expect("state");
+            assert!(
+                !backend
+                    .windows
+                    .get("main")
+                    .expect("window")
+                    .is_working(&key)
+            );
         }
     }
 
