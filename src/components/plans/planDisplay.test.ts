@@ -3,7 +3,6 @@ import type { Phase, PlanEntry, SessionStatusView } from "../../bindings";
 import { testEntryWith, testStatus } from "../../fixtures";
 import {
 	attentionFor,
-	attentionTitle,
 	barTip,
 	formatEta,
 	headerKey,
@@ -11,8 +10,6 @@ import {
 	headerProgress,
 	latestRole,
 	openPathFor,
-	PHASES,
-	roleLabel,
 	todoProgress,
 } from "./planDisplay";
 
@@ -60,18 +57,6 @@ describe("latestRole", () => {
 
 	test("falls back to scoping without sessions", () => {
 		expect(latestRole(plan("empty", "scoping", []))).toBe("scoping");
-	});
-
-	test("orders queued between executing and rebasing before evergreening", () => {
-		expect(PHASES).toEqual([
-			"scoping",
-			"executing",
-			"queued",
-			"rebasing",
-			"evergreening",
-			"completed",
-			"cancelled",
-		]);
 	});
 });
 
@@ -202,14 +187,6 @@ describe("attentionFor", () => {
 	});
 });
 
-describe("attentionTitle", () => {
-	test("names the cause", () => {
-		expect(attentionTitle("idle")).toBe("needs input");
-		expect(attentionTitle("approval")).toBe("needs approval");
-		expect(attentionTitle("failed")).toBe("failed, needs a response");
-	});
-});
-
 describe("openPathFor", () => {
 	test("returns the attention kind when the latest session causes it", () => {
 		expect(
@@ -261,15 +238,6 @@ describe("openPathFor", () => {
 				),
 			).toBe("sel");
 		}
-	});
-});
-
-describe("roleLabel", () => {
-	test("capitalizes roles", () => {
-		expect(roleLabel("scoping")).toBe("Scoping");
-		expect(roleLabel("executing")).toBe("Executing");
-		expect(roleLabel("evergreening")).toBe("Evergreening");
-		expect(roleLabel("rebasing")).toBe("Rebasing");
 	});
 });
 

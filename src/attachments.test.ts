@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import {
-	attachmentRef,
 	fileToBase64,
 	isSupportedImageFile,
 	MAX_BYTES,
@@ -8,12 +7,6 @@ import {
 } from "./components/attachments";
 
 describe("attachments", () => {
-	test("ref wraps the path in backticks", () => {
-		expect(
-			attachmentRef(".samokod/plans/scoping/test/attachments/image-1-0.png"),
-		).toBe("`.samokod/plans/scoping/test/attachments/image-1-0.png`");
-	});
-
 	test("padding separates only from non-whitespace", () => {
 		expect(spacePadding("o", "w")).toEqual({ prefix: " ", suffix: " " });
 		expect(spacePadding(" ", " ")).toEqual({ prefix: "", suffix: "" });

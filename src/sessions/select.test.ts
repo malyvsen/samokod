@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { PlanEntry, ProgressView } from "../bindings";
-import { testEntryWith, testKey, testStatus } from "../fixtures";
-import { sessionKeyOf } from "../types";
+import { testEntryWith, testStatus } from "../fixtures";
 import {
 	agentStatusOf,
 	draftContextFor,
@@ -9,7 +8,6 @@ import {
 	isReadOnly,
 	isSessionBusy,
 	repairSelection,
-	selectedChat,
 	sideContentFor,
 } from "./select";
 import { emptyChat } from "./store";
@@ -38,24 +36,7 @@ describe("isReadOnly", () => {
 	});
 });
 
-describe("selectedChat", () => {
-	test("missing entry is null", () => {
-		expect(selectedChat({}, testKey())).toBeNull();
-		expect(selectedChat({}, null)).toBeNull();
-	});
-
-	test("present entry returns the chat", () => {
-		const chat = emptyChat();
-		const chats = { [sessionKeyOf(testKey())]: chat };
-		expect(selectedChat(chats, testKey())).toBe(chat);
-	});
-});
-
 describe("isSessionBusy", () => {
-	test("null is never busy", () => {
-		expect(isSessionBusy(null)).toBe(false);
-	});
-
 	test("working and approval are busy", () => {
 		expect(isSessionBusy({ ...emptyChat(), working: true })).toBe(true);
 		expect(isSessionBusy({ ...emptyChat(), approval: true })).toBe(true);

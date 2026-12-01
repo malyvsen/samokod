@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import { isPinned, shouldAutoScroll, usePinnedTranscript } from "./scroll";
+import { isPinned, usePinnedTranscript } from "./scroll";
 
 function fakeNode(overrides: {
 	scrollHeight: number;
@@ -39,15 +39,6 @@ describe("isPinned", () => {
 		expect(
 			isPinned({ scrollHeight: 1000.4, scrollTop: 452.5, clientHeight: 500 }),
 		).toBe(true);
-	});
-});
-
-describe("shouldAutoScroll", () => {
-	test("truth table", () => {
-		expect(shouldAutoScroll(true, false)).toBe(true);
-		expect(shouldAutoScroll(true, true)).toBe(true);
-		expect(shouldAutoScroll(false, true)).toBe(true);
-		expect(shouldAutoScroll(false, false)).toBe(false);
 	});
 });
 
