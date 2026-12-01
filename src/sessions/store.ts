@@ -1,6 +1,7 @@
 import { assertNever } from "../assert";
 import type {
 	AppEvent,
+	CompletionView,
 	ConfigOptionView,
 	PlansUpdate,
 	SessionKey,
@@ -23,6 +24,9 @@ export interface ChatState {
 	transcript: TranscriptItem[];
 	todos: TodoView[];
 	configOptions: ConfigOptionView[];
+	/// Merged leading-slash completions: catalog commands plus local
+	/// skills. The ghost reads this before any keystroke.
+	completions: CompletionView[];
 	working: boolean;
 	workingSince: number | null;
 	approval: boolean;
@@ -43,6 +47,7 @@ export function emptyChat(): ChatState {
 		transcript: [],
 		todos: [],
 		configOptions: [],
+		completions: [],
 		working: false,
 		workingSince: null,
 		approval: false,
@@ -331,6 +336,11 @@ export function applySessionEvent(
 			return updateEntry(chats, event.session, (chat) => ({
 				...chat,
 				configOptions: event.options,
+			}));
+		case "available_commands":
+			return updateEntry(chats, event.session, (chat) => ({
+				...chat,
+				completions: event.commands,
 			}));
 		case "todos_changed":
 			return updateEntry(chats, event.session, (chat) => {

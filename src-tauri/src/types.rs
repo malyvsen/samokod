@@ -112,6 +112,15 @@ pub struct ToolLineView {
     pub label: String,
 }
 
+/// One leading-slash completion: a catalog command or a local skill.
+/// The ACP `input` hint has no use in a plain-text box, so it is dropped
+/// at the boundary and never crosses here.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Type)]
+pub struct CompletionView {
+    pub name: String,
+    pub description: String,
+}
+
 /// One one-shot permission option (`allow` or `reject`). `always` variants
 /// never reach the frontend.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Type)]
@@ -300,6 +309,12 @@ pub enum AppEvent {
         session: SessionKey,
         options: Vec<ConfigOptionView>,
     },
+    /// Merged leading-slash completions for one session: catalog commands
+    /// plus local skills. The ghost reads this before any keystroke.
+    AvailableCommands {
+        session: SessionKey,
+        commands: Vec<CompletionView>,
+    },
     TodosChanged {
         session: SessionKey,
         todos: Vec<TodoView>,
@@ -450,6 +465,14 @@ impl AppEvent {
                     session.plan, session.role
                 )
             }
+            AppEvent::AvailableCommands { session, commands } => {
+                format!(
+                    "available_commands session={}::{:?} count={}",
+                    session.plan,
+                    session.role,
+                    commands.len()
+                )
+            }
             AppEvent::TodosChanged { session, .. } => {
                 format!("todos_changed session={}::{:?}", session.plan, session.role)
             }
@@ -552,6 +575,17 @@ mod tests {
             "turn_done session=2026-10-21.10-03-18::Scoping"
         );
         assert_eq!(
+            AppEvent::AvailableCommands {
+                session: key.clone(),
+                commands: vec![CompletionView {
+                    name: "review".to_string(),
+                    description: "review changes".to_string(),
+                }],
+            }
+            .log_summary(),
+            "available_commands session=2026-10-21.10-03-18::Scoping count=1"
+        );
+        assert_eq!(
             AppEvent::HistoryFailed {
                 session: key.clone(),
                 raw: "gone".to_string(),
@@ -631,6 +665,10 @@ mod tests {
             AppEvent::PlansChanged {
                 plans: Vec::new(),
                 selected: key.clone(),
+            },
+            AppEvent::AvailableCommands {
+                session: key.clone(),
+                commands: Vec::new(),
             },
         ] {
             assert_eq!(event.log_level(), log::Level::Info);

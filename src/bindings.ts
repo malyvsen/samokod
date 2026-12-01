@@ -52,7 +52,12 @@ export type AppEvent_Deserialize = { type: "agent_text"; session: SessionKey; ch
  *  Replayed user message chunk. Only emitted while a session's history
  *  loads.
  */
-{ type: "user_text"; session: SessionKey; chunk: string } | { type: "tool_line"; session: SessionKey; line: ToolLineView } | { type: "turn_done"; session: SessionKey } | { type: "turn_failed"; session: SessionKey; raw: string; hint: string; retryable: boolean } | { type: "agent_exited"; session: SessionKey; raw: string; hint: string; retryable: boolean } | { type: "permission_asked"; session: SessionKey; permission: PermissionView } | { type: "permission_resolved"; session: SessionKey; tool_call_id: string } | { type: "config_options"; session: SessionKey; options: ConfigOptionView_Deserialize[] } | { type: "todos_changed"; session: SessionKey; todos: TodoView[]; changes: TodoChangeView[] } | { type: "branch_changed"; branch: string } | { type: "session_reset"; session: SessionKey } | 
+{ type: "user_text"; session: SessionKey; chunk: string } | { type: "tool_line"; session: SessionKey; line: ToolLineView } | { type: "turn_done"; session: SessionKey } | { type: "turn_failed"; session: SessionKey; raw: string; hint: string; retryable: boolean } | { type: "agent_exited"; session: SessionKey; raw: string; hint: string; retryable: boolean } | { type: "permission_asked"; session: SessionKey; permission: PermissionView } | { type: "permission_resolved"; session: SessionKey; tool_call_id: string } | { type: "config_options"; session: SessionKey; options: ConfigOptionView_Deserialize[] } | 
+/**
+ *  Merged leading-slash completions for one session: catalog commands
+ *  plus local skills. The ghost reads this before any keystroke.
+ */
+{ type: "available_commands"; session: SessionKey; commands: CompletionView[] } | { type: "todos_changed"; session: SessionKey; todos: TodoView[]; changes: TodoChangeView[] } | { type: "branch_changed"; branch: string } | { type: "session_reset"; session: SessionKey } | 
 /**
  *  History load started for one session. Emitted immediately after the
  *  history slot is claimed, before the slow session-ID probes: the
@@ -98,7 +103,12 @@ export type AppEvent_Serialize = { type: "agent_text"; session: SessionKey; chun
  *  Replayed user message chunk. Only emitted while a session's history
  *  loads.
  */
-{ type: "user_text"; session: SessionKey; chunk: string } | { type: "tool_line"; session: SessionKey; line: ToolLineView } | { type: "turn_done"; session: SessionKey } | { type: "turn_failed"; session: SessionKey; raw: string; hint: string; retryable: boolean } | { type: "agent_exited"; session: SessionKey; raw: string; hint: string; retryable: boolean } | { type: "permission_asked"; session: SessionKey; permission: PermissionView } | { type: "permission_resolved"; session: SessionKey; tool_call_id: string } | { type: "config_options"; session: SessionKey; options: ConfigOptionView_Serialize[] } | { type: "todos_changed"; session: SessionKey; todos: TodoView[]; changes: TodoChangeView[] } | { type: "branch_changed"; branch: string } | { type: "session_reset"; session: SessionKey } | 
+{ type: "user_text"; session: SessionKey; chunk: string } | { type: "tool_line"; session: SessionKey; line: ToolLineView } | { type: "turn_done"; session: SessionKey } | { type: "turn_failed"; session: SessionKey; raw: string; hint: string; retryable: boolean } | { type: "agent_exited"; session: SessionKey; raw: string; hint: string; retryable: boolean } | { type: "permission_asked"; session: SessionKey; permission: PermissionView } | { type: "permission_resolved"; session: SessionKey; tool_call_id: string } | { type: "config_options"; session: SessionKey; options: ConfigOptionView_Serialize[] } | 
+/**
+ *  Merged leading-slash completions for one session: catalog commands
+ *  plus local skills. The ghost reads this before any keystroke.
+ */
+{ type: "available_commands"; session: SessionKey; commands: CompletionView[] } | { type: "todos_changed"; session: SessionKey; todos: TodoView[]; changes: TodoChangeView[] } | { type: "branch_changed"; branch: string } | { type: "session_reset"; session: SessionKey } | 
 /**
  *  History load started for one session. Emitted immediately after the
  *  history slot is claimed, before the slow session-ID probes: the
@@ -127,6 +137,16 @@ export type AppEvent_Serialize = { type: "agent_text"; session: SessionKey; chun
  *  refresh their already-open marks.
  */
 { type: "open_repos_changed"; repos: OpenRepoEntry[] };
+
+/**
+ *  One leading-slash completion: a catalog command or a local skill.
+ *  The ACP `input` hint has no use in a plain-text box, so it is dropped
+ *  at the boundary and never crosses here.
+ */
+export type CompletionView = {
+	name: string,
+	description: string,
+};
 
 /**  One value inside a session config option (ACP `ConfigOptionValue`). */
 export type ConfigOptionValueView = {

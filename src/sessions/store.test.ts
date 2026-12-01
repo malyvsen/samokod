@@ -287,6 +287,43 @@ describe("global events", () => {
 	});
 });
 
+describe("completions", () => {
+	test("available commands replace the completion list", () => {
+		let chats = eventFor({
+			type: "available_commands",
+			session: testKey(),
+			commands: [{ name: "review", description: "review changes" }],
+		});
+		expect(chatOf(chats).completions).toEqual([
+			{ name: "review", description: "review changes" },
+		]);
+		chats = applySessionEvent(chats, {
+			type: "available_commands",
+			session: testKey(),
+			commands: [{ name: "compact", description: "compact the session" }],
+		});
+		expect(chatOf(chats).completions).toEqual([
+			{ name: "compact", description: "compact the session" },
+		]);
+	});
+
+	test("session reset keeps completions like config options", () => {
+		let chats = eventFor({
+			type: "available_commands",
+			session: testKey(),
+			commands: [{ name: "review", description: "review changes" }],
+		});
+		chats = applySessionEvent(chats, {
+			type: "session_reset",
+			session: testKey(),
+		});
+		expect(chatOf(chats).completions).toEqual([
+			{ name: "review", description: "review changes" },
+		]);
+		expect(chatOf(chats).todos).toEqual([]);
+	});
+});
+
 describe("live thoughts", () => {
 	test("thoughts stay silent while replaying", () => {
 		let chats = eventFor({ type: "history_preparing", session: testKey() });

@@ -5,13 +5,16 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use tauri::AppHandle;
+
 use crate::acp::{self, AcpAgent, AcpAgentConfig, Agent, Client, ConnectionTo};
 use crate::error_hint::classify_error;
 use crate::opencode;
 use crate::plans;
-use crate::types::{AgentError, AppEvent, SessionKey, SessionRole};
+use crate::types::{AgentError, AppEvent, CompletionView, SessionKey, SessionRole};
 
 use super::AgentManager;
+use super::BackendState;
 use super::config::{config_views, pin_agent_mode, reapply_defaults};
 use super::permissions::handle_permission_request;
 use super::plans_list::push_sorted;
@@ -242,6 +245,9 @@ pub(crate) struct LiveSession {
     pub(crate) cost: f64,
     pub(crate) ctx_pct: f64,
     pub(crate) tool_calls: HashMap<String, crate::acp::ToolCall>,
+    /// Merged leading-slash completions: catalog commands plus local
+    /// skills. The ghost reads the emitted copy before any keystroke.
+    pub(crate) completions: Vec<CompletionView>,
 }
 
 impl LiveSession {
@@ -261,6 +267,7 @@ impl LiveSession {
             cost: 0.0,
             ctx_pct: 0.0,
             tool_calls: HashMap::new(),
+            completions: Vec::new(),
         }
     }
 
@@ -272,6 +279,41 @@ impl LiveSession {
                 .map(|connection| !connection.is_incoming_closed())
                 .unwrap_or(false)
     }
+}
+
+/// One completion row from an ACP catalog command. The `input` hint has
+/// no use in a plain-text box, so it is dropped at the boundary. Pure.
+pub(crate) fn completion_of(command: &crate::acp::AvailableCommand) -> CompletionView {
+    CompletionView {
+        name: command.name.clone(),
+        description: command.description.clone(),
+    }
+}
+
+/// Store the merged completion list for one session and emit it so the
+/// ghost has data before any keystroke. Single route for catalog updates
+/// and skill merges: callers pass the already-merged list.
+pub(crate) fn refresh_completions(
+    state: &Mutex<BackendState>,
+    app: &AppHandle,
+    window: &str,
+    key: &SessionKey,
+    commands: Vec<CompletionView>,
+) {
+    if let Some(mut backend) = super::lock_backend(state)
+        && let Some(win) = backend.windows.get_mut(window)
+        && let Some(session) = win.sessions.get_mut(key)
+    {
+        session.completions = commands.clone();
+    }
+    super::emit_event(
+        app,
+        window,
+        AppEvent::AvailableCommands {
+            session: key.clone(),
+            commands,
+        },
+    );
 }
 
 impl AgentManager {
@@ -376,6 +418,7 @@ impl AgentManager {
                     cost: 0.0,
                     ctx_pct: 0.0,
                     tool_calls: HashMap::new(),
+                    completions: Vec::new(),
                 },
             );
             state.repo_root = Some(repo_root.to_path_buf());
@@ -1112,5 +1155,34 @@ mod tests {
             spawn_instructions_text(&evergreening, root, "main", Some(&status));
         assert!(evergreening_instructions.contains("0923748 feat: blabla"));
         assert!(!evergreening_instructions.contains("{{COMMITS}}"));
+    }
+
+    #[test]
+    fn completion_of_drops_input_hint() {
+        let command = crate::acp::AvailableCommand::new("review", "review changes");
+        assert_eq!(
+            completion_of(&command),
+            crate::types::CompletionView {
+                name: "review".to_string(),
+                description: "review changes".to_string(),
+            }
+        );
+        let value = serde_json::to_value(completion_of(&command)).expect("serializes");
+        assert_eq!(
+            value
+                .as_object()
+                .expect("object")
+                .keys()
+                .collect::<Vec<_>>()
+                .len(),
+            2,
+            "input hint never crosses the boundary"
+        );
+    }
+
+    #[test]
+    fn fresh_sessions_start_without_completions() {
+        let live = LiveSession::fresh(crate::repo_state::RepoState::default());
+        assert!(live.completions.is_empty());
     }
 }

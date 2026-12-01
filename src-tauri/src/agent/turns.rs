@@ -463,6 +463,14 @@ pub(crate) fn handle_notification(
                 },
             );
         }
+        acp::SessionUpdate::AvailableCommandsUpdate(update) => {
+            let commands = update
+                .available_commands
+                .iter()
+                .map(super::session::completion_of)
+                .collect();
+            super::session::refresh_completions(state, app, window, key, commands);
+        }
         acp::SessionUpdate::AgentMessageChunk(_) | acp::SessionUpdate::AgentThoughtChunk(_) => {}
         // Already streamed as agent text or thought above.
         acp::SessionUpdate::UserMessageChunk(_) => {}

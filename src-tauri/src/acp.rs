@@ -8,8 +8,8 @@ use agent_client_protocol::schema::ProtocolVersion;
 pub use agent_client_protocol::v1::ConnectionTo;
 pub use agent_client_protocol::v1::Responder;
 pub use agent_client_protocol::v1::schema::{
-    CancelNotification, CloseSessionRequest, ContentBlock, LoadSessionRequest, Meta,
-    PermissionOption, PermissionOptionId, PermissionOptionKind, PromptRequest,
+    AvailableCommand, CancelNotification, CloseSessionRequest, ContentBlock, LoadSessionRequest,
+    Meta, PermissionOption, PermissionOptionId, PermissionOptionKind, PromptRequest,
     RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
     SelectedPermissionOutcome, SessionConfigId, SessionConfigKind, SessionConfigOption,
     SessionConfigOptionCategory, SessionConfigOptionValue, SessionConfigSelectOptions,
