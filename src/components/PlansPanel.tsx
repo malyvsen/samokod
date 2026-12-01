@@ -6,9 +6,11 @@ import {
 	attentionFor,
 	attentionTitle,
 	barTip,
+	FINISHED_PHASES,
 	headerKey,
 	headerMeta,
 	headerProgress,
+	isFinishedPhase,
 	openPathFor,
 	PHASES,
 	roleLabel,
@@ -35,68 +37,67 @@ export function PlansPanel({
 	onSetEvergreen: (plan: string, evergreen: boolean) => void;
 }) {
 	const byPhase = groupByPhase(plans);
-	const [collapsed, setCollapsed] = useState<Set<Phase>>(
-		() => new Set<Phase>(["completed", "cancelled"]),
+	const [userCollapsed, setUserCollapsed] = useState<Set<Phase>>(
+		() => new Set<Phase>(FINISHED_PHASES),
 	);
 	const selectedPhase =
 		selected === null
 			? null
 			: (plans.find((plan) => plan.name === selected.plan)?.phase ?? null);
+	const togglePhase = (phase: Phase) => {
+		setUserCollapsed((prev) => {
+			const next = new Set(prev);
+			if (next.has(phase)) {
+				next.delete(phase);
+			} else {
+				next.add(phase);
+			}
+			return next;
+		});
+	};
 	return (
 		<>
 			{PHASES.map((phase) => {
 				const items = byPhase.get(phase) ?? [];
-				if (phase === "completed" || phase === "cancelled") {
-					const effectiveCollapsed =
-						collapsed.has(phase) && selectedPhase !== phase;
+				const label = phase.toUpperCase();
+				const list = items.map((plan) => (
+					<PlanGroup
+						key={plan.name}
+						plan={plan}
+						selected={selected}
+						onSelect={onSelect}
+						onExecute={onExecute}
+						onCancel={onCancel}
+						onSetMode={onSetMode}
+						onSetEvergreen={onSetEvergreen}
+					/>
+				));
+				if (isFinishedPhase(phase)) {
+					const isCollapsed =
+						userCollapsed.has(phase) && selectedPhase !== phase;
 					return (
 						<Fragment key={phase}>
 							<div className="sect-head">
 								<button
 									className="sect-toggle"
 									type="button"
-									aria-expanded={!effectiveCollapsed}
+									aria-expanded={!isCollapsed}
 									aria-controls={`sect-${phase}`}
-									title={`${effectiveCollapsed ? "Expand" : "Collapse"} ${phase.toUpperCase()}`}
-									onClick={() => {
-										setCollapsed((prev) => {
-											const next = new Set(prev);
-											if (next.has(phase)) {
-												next.delete(phase);
-											} else {
-												next.add(phase);
-											}
-											return next;
-										});
-									}}
+									title={`${isCollapsed ? "Expand" : "Collapse"} ${label}`}
+									onClick={() => togglePhase(phase)}
 								>
-									<span>{phase.toUpperCase()}</span>
+									<span>{label}</span>
 									<span className="count">{items.length}</span>
 								</button>
 							</div>
-							{effectiveCollapsed ? null : (
-								<div id={`sect-${phase}`}>
-									{items.map((plan) => (
-										<PlanGroup
-											key={plan.name}
-											plan={plan}
-											selected={selected}
-											onSelect={onSelect}
-											onExecute={onExecute}
-											onCancel={onCancel}
-											onSetMode={onSetMode}
-											onSetEvergreen={onSetEvergreen}
-										/>
-									))}
-								</div>
-							)}
+							{isCollapsed ? null : <div id={`sect-${phase}`}>{list}</div>}
 						</Fragment>
 					);
 				}
 				return (
 					<Fragment key={phase}>
 						<div className="sect-head">
-							<span>{phase.toUpperCase()}</span>
+							<span>{label}</span>
 							{phase === "scoping" ? (
 								<button
 									className="sbtn new"
@@ -108,18 +109,7 @@ export function PlansPanel({
 								</button>
 							) : null}
 						</div>
-						{items.map((plan) => (
-							<PlanGroup
-								key={plan.name}
-								plan={plan}
-								selected={selected}
-								onSelect={onSelect}
-								onExecute={onExecute}
-								onCancel={onCancel}
-								onSetMode={onSetMode}
-								onSetEvergreen={onSetEvergreen}
-							/>
-						))}
+						{list}
 					</Fragment>
 				);
 			})}

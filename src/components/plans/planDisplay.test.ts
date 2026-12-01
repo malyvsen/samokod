@@ -4,6 +4,7 @@ import { testEntryWith, testStatus } from "../../fixtures";
 import {
 	attentionFor,
 	barTip,
+	FINISHED_PHASES,
 	formatEta,
 	headerKey,
 	headerMeta,
@@ -149,7 +150,7 @@ describe("attentionFor", () => {
 	});
 
 	test("ignores finished plans", () => {
-		for (const phase of ["completed", "cancelled"] as const) {
+		for (const phase of FINISHED_PHASES) {
 			expect(
 				attentionFor(
 					plan("done", phase, [testStatus("scoping"), testStatus("executing")]),
@@ -227,7 +228,7 @@ describe("openPathFor", () => {
 	});
 
 	test("stays white for finished phases", () => {
-		for (const phase of ["completed", "cancelled"] as const) {
+		for (const phase of FINISHED_PHASES) {
 			expect(
 				openPathFor(
 					plan("done", phase, [

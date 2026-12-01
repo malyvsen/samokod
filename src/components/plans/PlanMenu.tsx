@@ -1,7 +1,7 @@
 import type { PlanEntry, SessionKey } from "../../bindings";
 import { formatCost, planTotalCost } from "../../spend";
 import { useDropdown } from "../dropdown";
-import { roleLabel } from "./planDisplay";
+import { isFinishedPhase, roleLabel } from "./planDisplay";
 
 export function PlanMenu({
 	plan,
@@ -23,7 +23,7 @@ export function PlanMenu({
 	const scopingWorking =
 		plan.sessions.find((status) => status.role === "scoping")?.working ?? false;
 	const paused = plan.manual;
-	const finished = plan.phase === "completed" || plan.phase === "cancelled";
+	const finished = isFinishedPhase(plan.phase);
 	const isScoping = plan.phase === "scoping";
 	const showEvergreen =
 		isScoping ||

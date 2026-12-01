@@ -16,6 +16,14 @@ export const PHASES: Phase[] = [
 	"cancelled",
 ];
 
+export type FinishedPhase = "completed" | "cancelled";
+
+export const FINISHED_PHASES: FinishedPhase[] = ["completed", "cancelled"];
+
+export function isFinishedPhase(phase: Phase): phase is FinishedPhase {
+	return phase === "completed" || phase === "cancelled";
+}
+
 export type AttentionKind = "idle" | "approval" | "failed";
 
 export function latestRole(plan: PlanEntry): SessionRole {
@@ -37,7 +45,7 @@ export function headerKey(plan: PlanEntry): SessionKey {
 }
 
 export function attentionFor(plan: PlanEntry): AttentionKind | null {
-	if (plan.phase === "completed" || plan.phase === "cancelled") {
+	if (isFinishedPhase(plan.phase)) {
 		return null;
 	}
 	if (plan.phase === "queued") {

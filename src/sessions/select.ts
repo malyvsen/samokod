@@ -1,5 +1,5 @@
 import type { PlanEntry, SessionKey, TodoView } from "../bindings";
-import { latestRole } from "../components/plans/planDisplay";
+import { isFinishedPhase, latestRole } from "../components/plans/planDisplay";
 import type { AgentStatus } from "../types";
 import { sessionKeyOf } from "../types";
 import type { ChatState } from "./store";
@@ -91,7 +91,7 @@ export function draftContextFor(
 /// Finished plans are read-only: the selection stays on the session, but
 /// no input, retry, or config change may run against it.
 export function isReadOnly(entry: PlanEntry | undefined): boolean {
-	return entry?.phase === "completed" || entry?.phase === "cancelled";
+	return entry !== undefined && isFinishedPhase(entry.phase);
 }
 
 /// Latest role one plan owns, mirroring the header target.

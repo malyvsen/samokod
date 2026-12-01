@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { PlanEntry, ProgressView } from "../bindings";
+import { FINISHED_PHASES } from "../components/plans/planDisplay";
 import { testEntryWith, testStatus } from "../fixtures";
 import {
 	agentStatusOf,
@@ -14,7 +15,7 @@ import { emptyChat } from "./store";
 
 describe("isReadOnly", () => {
 	test("finished phases are read-only", () => {
-		for (const phase of ["completed", "cancelled"] as const) {
+		for (const phase of FINISHED_PHASES) {
 			const entry = testEntryWith("done", phase, "Done", true, [
 				testStatus("scoping"),
 			]);

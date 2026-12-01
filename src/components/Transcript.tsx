@@ -18,6 +18,7 @@ import {
 	useCollapsed,
 } from "./collapsible";
 import { MessageMarkdown } from "./MessageMarkdown";
+import { isFinishedPhase } from "./plans/planDisplay";
 import {
 	groupRuns,
 	type LiveTiming,
@@ -71,7 +72,7 @@ export function Transcript({
 					onAnswer(session, toolCallId, optionId);
 	// Finished plans lock approval cards with the real phase in the tooltip.
 	const approvalLock =
-		phase === "completed" || phase === "cancelled" ? `Plan is ${phase}` : null;
+		phase !== null && isFinishedPhase(phase) ? `Plan is ${phase}` : null;
 	// Run positions are stable because a turn only appends, so position
 	// keys keep box and row expansion intact across streaming chunks and
 	// live-freeze transitions. The session key resets expansion when the

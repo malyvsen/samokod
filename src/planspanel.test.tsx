@@ -104,6 +104,20 @@ function evergreeningPlan() {
 	);
 }
 
+function completedPlan() {
+	return testEntryWith("done", "completed", "Done", true, [
+		testStatus("scoping"),
+		testStatus("executing"),
+	]);
+}
+
+function cancelledPlan() {
+	return testEntryWith("gone", "cancelled", "Gone", true, [
+		testStatus("scoping"),
+		testStatus("executing"),
+	]);
+}
+
 function sectionHeaders() {
 	return screen
 		.getAllByText(
@@ -148,20 +162,6 @@ describe("plans panel", () => {
 	});
 
 	describe("finished sections", () => {
-		function completedPlan() {
-			return testEntryWith("done", "completed", "Done", true, [
-				testStatus("scoping"),
-				testStatus("executing"),
-			]);
-		}
-
-		function cancelledPlan() {
-			return testEntryWith("gone", "cancelled", "Gone", true, [
-				testStatus("scoping"),
-				testStatus("executing"),
-			]);
-		}
-
 		test("hides completed and cancelled by default", () => {
 			render(
 				<PlansPanel
@@ -703,15 +703,10 @@ describe("plans panel", () => {
 		test("finished plans show no header controls", () => {
 			render(
 				<PlansPanel
-					{...panelProps(
-						[
-							testEntryWith("done", "completed", "Done", true, [
-								testStatus("scoping"),
-								testStatus("executing"),
-							]),
-						],
-						{ plan: "done", role: "executing" },
-					)}
+					{...panelProps([completedPlan()], {
+						plan: "done",
+						role: "executing",
+					})}
 				/>,
 			);
 			expect(screen.queryByRole("button", { name: /Switch to/ })).toBeNull();
@@ -1035,10 +1030,7 @@ describe("plans panel", () => {
 						testEntryWith("run", "scoping", "Run", true, [
 							testStatus("scoping", { working: true }),
 						]),
-						testEntryWith("done", "completed", "Done", true, [
-							testStatus("scoping"),
-							testStatus("executing"),
-						]),
+						completedPlan(),
 					])}
 				/>,
 			);
@@ -1275,15 +1267,10 @@ describe("plans panel", () => {
 		test("finished plans have no buttons", () => {
 			const { container } = render(
 				<PlansPanel
-					{...panelProps(
-						[
-							testEntryWith("done", "completed", "Done", true, [
-								testStatus("scoping"),
-								testStatus("executing"),
-							]),
-						],
-						{ plan: "done", role: "executing" },
-					)}
+					{...panelProps([completedPlan()], {
+						plan: "done",
+						role: "executing",
+					})}
 				/>,
 			);
 			expect(

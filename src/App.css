@@ -1229,11 +1229,11 @@ button.arow {
 	gap: 8px;
 	width: 100%;
 	font: inherit;
-	font-size: 11px;
-	letter-spacing: 0.14em;
-	color: #7dffc4;
+	letter-spacing: inherit;
+	color: inherit;
 	background: transparent;
 	border: 0;
+	/* Padding widens the hover band; the negative margin keeps the label aligned. */
 	padding: 6px 8px;
 	margin: -6px -8px;
 	cursor: pointer;
