@@ -109,6 +109,107 @@ describe("repairSelection", () => {
 		});
 	});
 
+	test("advances the head on a same-name phase move", () => {
+		const prev = [
+			testEntryWith("aaa", "scoping", "Alpha", true, [testStatus("scoping")]),
+		];
+		const next = [
+			testEntryWith("aaa", "executing", "Alpha", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+			]),
+		];
+		expect(
+			repairSelection(next, { plan: "aaa", role: "scoping" }, prev),
+		).toEqual({ plan: "aaa", role: "executing" });
+	});
+
+	test("advances executing to rebasing when the rebasing row started", () => {
+		const prev = [
+			testEntryWith("aaa", "executing", "Alpha", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+			]),
+		];
+		const next = [
+			testEntryWith("aaa", "rebasing", "Alpha", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+				testStatus("rebasing"),
+			]),
+		];
+		expect(
+			repairSelection(next, { plan: "aaa", role: "executing" }, prev),
+		).toEqual({ plan: "aaa", role: "rebasing" });
+	});
+
+	test("follows a rename when the viewer was on the head", () => {
+		const prev = [
+			testEntryWith("aaa", "scoping", "Alpha", true, [testStatus("scoping")]),
+		];
+		const next = [
+			testEntryWith("zzz", "scoping", "Zed", true, [testStatus("scoping")]),
+			testEntryWith("aaa.slug", "executing", "Alpha", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+			]),
+		];
+		expect(
+			repairSelection(next, { plan: "aaa", role: "scoping" }, prev),
+		).toEqual({ plan: "aaa.slug", role: "executing" });
+	});
+
+	test("history viewer stays on the same role", () => {
+		const prev = [
+			testEntryWith("aaa", "executing", "Alpha", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+			]),
+		];
+		const next = [
+			testEntryWith("aaa", "rebasing", "Alpha", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+				testStatus("rebasing"),
+			]),
+		];
+		const current = { plan: "aaa", role: "scoping" } as const;
+		expect(repairSelection(next, current, prev)).toBe(current);
+	});
+
+	test("terminal move with no new session stays put", () => {
+		const prev = [
+			testEntryWith("aaa", "executing", "Alpha", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+			]),
+		];
+		const next = [
+			testEntryWith("aaa", "completed", "Alpha", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+			]),
+		];
+		const current = { plan: "aaa", role: "executing" } as const;
+		expect(repairSelection(next, current, prev)).toBe(current);
+	});
+
+	test("unrelated plan push keeps the viewed session", () => {
+		const prev = [
+			testEntryWith("aaa", "scoping", "Alpha", true, [testStatus("scoping")]),
+			testEntryWith("bbb", "scoping", "Beta", true, [testStatus("scoping")]),
+		];
+		const next = [
+			testEntryWith("bbb", "executing", "Beta", true, [
+				testStatus("scoping"),
+				testStatus("executing"),
+			]),
+			testEntryWith("aaa", "scoping", "Alpha", true, [testStatus("scoping")]),
+		];
+		const current = { plan: "aaa", role: "scoping" } as const;
+		expect(repairSelection(next, current, prev)).toBe(current);
+	});
+
 	test("returns null only for an empty list", () => {
 		expect(repairSelection([], { plan: "aaa", role: "scoping" })).toBeNull();
 		expect(repairSelection([], null)).toBeNull();

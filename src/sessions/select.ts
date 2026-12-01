@@ -109,24 +109,54 @@ function derivesFrom(candidate: string, base: string): boolean {
 	return candidate === base || candidate.startsWith(`${base}.`);
 }
 
-/// Repair the viewed selection against a pushed plan list without ever
-/// stealing focus: keep the current key when its plan still exists (role
-/// advances only when the entry no longer lists it), fall back to the
-/// most-recent entry when it vanished, null only when the list is empty.
-/// Window-targeted events never cross windows, so no foreign-list guard.
-/// Pure.
+function viewedEntryFor(
+	plans: PlanEntry[],
+	plan: string,
+): PlanEntry | undefined {
+	return (
+		plans.find((entry) => entry.name === plan) ??
+		plans.find((entry) => derivesFrom(entry.name, plan))
+	);
+}
+
+/// Repair the viewed selection against a pushed plan list with head-only
+/// follow: advance when the viewer was on the previous head and the head
+/// moved (same-name phase moves and renames), keep the viewed role when it
+/// is still listed but was history, fall back to the new entry head when the
+/// viewed role vanished, fall back to most-recent only when no exact or
+/// derived entry exists, null only for an empty list. Pure.
 export function repairSelection(
 	plans: PlanEntry[],
 	current: SessionKey | null,
+	prevPlans?: PlanEntry[],
 ): SessionKey | null {
 	if (plans.length === 0) return null;
 	if (current === null) return mostRecentKeyFor(plans);
-	const entry = plans.find((plan) => plan.name === current.plan);
+	const entry = viewedEntryFor(plans, current.plan);
 	if (entry === undefined) return mostRecentKeyFor(plans);
-	if (entry.sessions.some((status) => status.role === current.role)) {
-		return current;
+	const head = headerKeyFor(entry);
+	if (!entry.sessions.some((status) => status.role === current.role)) {
+		return head;
 	}
-	return headerKeyFor(entry);
+	if (prevPlans !== undefined) {
+		const oldEntry = viewedEntryFor(prevPlans, current.plan);
+		const oldHead = oldEntry === undefined ? null : latestRole(oldEntry);
+		if (
+			oldHead !== null &&
+			current.role === oldHead &&
+			current.role !== head.role
+		) {
+			return head;
+		}
+		if (entry.name === current.plan) return current;
+		return { plan: entry.name, role: current.role };
+	}
+	// Legacy path without a previous snapshot (pre-threaded callers and old
+	// tests): assume the viewer was on the head so renames and phase moves
+	// still advance instead of sticking to a stale role.
+	if (current.role !== head.role) return head;
+	if (entry.name === current.plan) return current;
+	return { plan: entry.name, role: current.role };
 }
 
 /// Follow the viewed plan's own rename through an execute/cancel response:
