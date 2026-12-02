@@ -128,6 +128,10 @@ export function takePendingRepo(): Promise<string | null> {
 	return commands.takePendingRepo();
 }
 
+export function homeDir(): Promise<string | null> {
+	return commands.homeDir();
+}
+
 // True for the owned-repos broadcast (`emit` in the backend), which
 // reaches every window. Everything else is window-targeted (`emit_to`)
 // and arrives only on the owning WebviewWindow.

@@ -7,6 +7,7 @@ import {
 	createPlan,
 	executePlan,
 	getPrefs,
+	homeDir,
 	listOpenRepos,
 	loadHistory,
 	onAppEvent,
@@ -46,6 +47,7 @@ import {
 } from "./components/Sidebar";
 import { CommitsPanel, SidePanel } from "./components/SidePanel";
 import { Transcript } from "./components/Transcript";
+import { shortPath } from "./paths";
 import {
 	hasSentUserMessage,
 	shouldKeepOnSwitch,
@@ -90,6 +92,7 @@ import "./App.css";
 
 export function App() {
 	const [repoRoot, setRepoRoot] = useState<string | null>(null);
+	const [home, setHome] = useState<string | null>(null);
 	const [branch, setBranch] = useState("HEAD");
 	const [recent, setRecent] = useState<RecentRepo[]>([]);
 	const [pickerError, setPickerError] = useState<string | null>(null);
@@ -330,6 +333,21 @@ export function App() {
 			})
 			.catch((error: unknown) => {
 				console.warn("failed to load prefs", error);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	useEffect(() => {
+		let cancelled = false;
+		homeDir()
+			.then((dir) => {
+				if (cancelled) return;
+				setHome(dir);
+			})
+			.catch((error: unknown) => {
+				console.warn("failed to load home dir", error);
 			});
 		return () => {
 			cancelled = true;
@@ -832,7 +850,7 @@ export function App() {
 		}
 	}
 
-	const repoLabel = repoRoot === null ? "no repo" : shortPath(repoRoot);
+	const repoLabel = repoRoot === null ? "no repo" : shortPath(repoRoot, home);
 	const openPaths = useMemo(
 		() => new Set(openRepos.map((repo) => repo.path)),
 		[openRepos],
@@ -968,14 +986,6 @@ export function App() {
 			)}
 		</div>
 	);
-}
-
-function shortPath(path: string): string {
-	const home = typeof process !== "undefined" ? process.env.HOME : undefined;
-	if (home !== undefined && home !== "" && path.startsWith(`${home}/`)) {
-		return `~/${path.slice(home.length + 1)}`;
-	}
-	return path;
 }
 
 // The backend's single-owner rejection. The backend focuses the owning

@@ -35,6 +35,7 @@ export const api = {
 	onNewPlan: vi.fn(() => () => {}),
 	listOpenRepos: vi.fn(async () => [] as OpenRepoEntry[]),
 	takePendingRepo: vi.fn(async () => null as string | null),
+	homeDir: vi.fn(async () => null as string | null),
 };
 
 export const dialog = {
@@ -110,6 +111,7 @@ export function stubAppDefaults(): void {
 		branch: "main",
 	}));
 	api.takePendingRepo.mockResolvedValue(null);
+	api.homeDir.mockResolvedValue(null);
 	api.warmSession.mockResolvedValue(undefined);
 	api.loadHistory.mockResolvedValue(undefined);
 	api.planMdText.mockResolvedValue(null);
