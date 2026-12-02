@@ -5,6 +5,7 @@ import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 /** Commands */
 export const commands = {
 	getPrefs: () => typedError<Prefs_Serialize, string>(__TAURI_INVOKE("get_prefs")),
+	homeDir: () => __TAURI_INVOKE<string | null>("home_dir"),
 	validateRepoPath: (path: string) => typedError<RepoInfo, string>(__TAURI_INVOKE("validate_repo_path", { path })),
 	openRepo: (path: string) => typedError<OpenRepoResult_Serialize, string>(__TAURI_INVOKE("open_repo", { path })),
 	refreshBranch: () => typedError<string, string>(__TAURI_INVOKE("refresh_branch")),

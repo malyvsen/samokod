@@ -46,6 +46,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         .dangerously_cast_bigints_to_number()
         .commands(collect_commands![
             get_prefs,
+            home_dir,
             validate_repo_path,
             open_repo,
             refresh_branch,
@@ -113,6 +114,16 @@ mod bindings_tests {
 #[specta::specta]
 fn get_prefs(app: AppHandle) -> Result<Prefs, String> {
     Ok(load_prefs(&prefs_dir(&app)?))
+}
+
+#[tauri::command]
+#[specta::specta]
+fn home_dir(app: AppHandle) -> Option<String> {
+    home_dir_string(app.path().home_dir().ok())
+}
+
+fn home_dir_string(path: Option<PathBuf>) -> Option<String> {
+    path.map(|path| path.to_string_lossy().to_string())
 }
 
 #[tauri::command]
@@ -382,7 +393,7 @@ fn log_level(value: Option<&str>) -> log::LevelFilter {
 
 #[cfg(test)]
 mod tests {
-    use super::log_level;
+    use super::{home_dir_string, log_level};
 
     #[test]
     fn log_level_maps_known_names() {
@@ -393,6 +404,24 @@ mod tests {
         assert_eq!(log_level(None), log::LevelFilter::Info);
         assert_eq!(log_level(Some("")), log::LevelFilter::Info);
         assert_eq!(log_level(Some("verbose")), log::LevelFilter::Info);
+    }
+
+    #[test]
+    fn home_dir_string_maps_some_and_none() {
+        assert_eq!(home_dir_string(None), None);
+        assert_eq!(
+            home_dir_string(Some(std::path::PathBuf::from("/Users/x"))),
+            Some("/Users/x".to_string())
+        );
+    }
+
+    #[test]
+    fn home_dir_string_is_lossy() {
+        use std::os::unix::ffi::OsStrExt;
+        let bytes = b"/home/\xffuser";
+        let path = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(bytes));
+        let converted = home_dir_string(Some(path)).expect("some");
+        assert!(converted.contains("�"));
     }
 }
 
